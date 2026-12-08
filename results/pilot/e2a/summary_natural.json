@@ -1,0 +1,82 @@
+{
+  "domain": "natural",
+  "experiment": "E2a",
+  "git_commit": "e1bbd62c747e397223c26817c7a2c32c33c6f5e3",
+  "models": [
+    {
+      "domain": "natural",
+      "finite_size_gamma_refs": {
+        "bin_geom_mean_i": [
+          140.02370339471946,
+          186.84928731400052,
+          249.63230680108774,
+          333.81571291682536,
+          445.9317594974231
+        ],
+        "defined": true,
+        "fixed_gap_c_half_per_bin": [
+          1.8172052087703852,
+          1.903318231911699,
+          2.002158646790004,
+          2.0949057735334944,
+          2.179464365423297
+        ],
+        "fixed_gap_gamma": 0.8729908059841089,
+        "gaussian_gamma_max": 0.37127513265036394,
+        "gaussian_gamma_mean": 0.22699547225293587,
+        "gaussian_gamma_min": 0.06133444327712694,
+        "gaussian_gamma_per_seed": [
+          0.34626175859370717,
+          0.20715325607753293,
+          0.2670174261564942,
+          0.3246563248260429,
+          0.20261843470292737,
+          0.2532045940184377,
+          0.29071155140262084,
+          0.130456950252312,
+          0.2535955905741325,
+          0.22071689671549605,
+          0.19125312119220672,
+          0.37127513265036394,
+          0.12939119119238854,
+          0.1866905665715029,
+          0.24639572755287759,
+          0.2815968486113787,
+          0.2441069146845957,
+          0.13705742672412186,
+          0.19441528928245122,
+          0.06133444327712694
+        ],
+        "gaussian_gamma_sd": 0.07768178172701644,
+        "gaussian_gamma_se": 0.017370174455490977,
+        "level": 0.5,
+        "n_bins": 5,
+        "n_samples_per_bin": 512,
+        "n_seeds": 20,
+        "reason": "ok"
+      },
+      "h1a_decision": {
+        "falsified_includes_zero": true,
+        "finite_size_fixed_gap_in_ci": false,
+        "finite_size_gaussian_in_ci": false,
+        "supported_excludes_zero": false
+      },
+      "main_condition": "TEXT",
+      "median_gamma": {
+        "alpha": 0.05,
+        "ci_high": -0.12300173920228961,
+        "ci_low": -0.3428524779299182,
+        "defined": true,
+        "estimate": -0.22067207793088833,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "model_id": "EleutherAI/pythia-160m"
+    }
+  ],
+  "n_docs": 32,
+  "tier": "pilot",
+  "timestamp": "2026-12-08T12:35:43Z"
+}
