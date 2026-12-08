@@ -334,3 +334,103 @@ def test_aligned_v6_decision_rules_and_g4_d1_same_drop_control(tmp_path) -> None
     assert res_sub["d1_supported"] is True
 
 
+def test_d1_same_drop_zero_sink_share_triggers_when_nonsink_nonzero() -> None:
+    """D1 same-drop control triggers when sink drop share is 0 and non-sink drop share > 0."""
+    from sdpa_dynamics.stats import evaluate_d1_lags
+
+    steps = [0, 100, 200, 300]
+    sink_traj = np.hstack([
+        np.tile(np.array([[0.05], [0.10], [0.35], [0.45]]), (1, 8)),
+        np.tile(np.array([[0.05], [0.05], [0.05], [0.05]]), (1, 8)),
+    ])
+    rho_v = np.hstack([
+        np.tile(np.array([[1.00], [0.90], [0.85], [0.85]]), (1, 8)),
+        np.tile(np.array([[1.00], [0.95], [0.90], [0.90]]), (1, 6)),
+        np.tile(np.array([[1.00], [0.80], [0.68], [0.60]]), (1, 2)),
+    ])
+    res = evaluate_d1_lags(steps, sink_traj, rho_v, v_thresh=0.7, s_thresh=0.3)
+    assert res["frac_sink_final_v_drop"] == pytest.approx(0.0)
+    assert res["frac_non_sink_final_v_drop"] == pytest.approx(0.25)
+    assert res["non_sink_same_drop"] is True
+    assert res["d1_falsified"] is True
+    assert res["d1_supported"] is False
+
+    # If non-sink drop share is also 0.0, same-drop control does NOT trigger
+    rho_v_zero = rho_v.copy()
+    rho_v_zero[-1, 14:16] = 0.85
+    res_zero = evaluate_d1_lags(steps, sink_traj, rho_v_zero, v_thresh=0.7, s_thresh=0.3)
+    assert res_zero["frac_sink_final_v_drop"] == pytest.approx(0.0)
+    assert res_zero["frac_non_sink_final_v_drop"] == pytest.approx(0.0)
+    assert res_zero["non_sink_same_drop"] is False
+
+
+def test_e3_checkpoint_lists_exact_contents_and_pinned_shas() -> None:
+    """Verify exact step contents of the 21/10/8 Pythia E3 checkpoint lists and pinned SHA resolution."""
+    from sdpa_dynamics.data import (
+        PYTHIA_E3_DYNAMIC_STEPS,
+        PYTHIA_E3_MAIN_STEPS,
+        PYTHIA_E3_REPLICATION_STEPS,
+        resolve_pinned_revision,
+    )
+
+    assert PYTHIA_E3_MAIN_STEPS == (
+        0, 16, 64, 128, 256, 512,
+        1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000,
+        16000, 32000, 64000, 100000, 143000,
+    )
+    assert len(PYTHIA_E3_MAIN_STEPS) == 21
+    assert PYTHIA_E3_REPLICATION_STEPS == (
+        0, 512, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 143000,
+    )
+    assert len(PYTHIA_E3_REPLICATION_STEPS) == 10
+    assert PYTHIA_E3_DYNAMIC_STEPS == (
+        0, 512, 1000, 2000, 4000, 8000, 32000, 143000,
+    )
+    assert len(PYTHIA_E3_DYNAMIC_STEPS) == 8
+
+    for step in PYTHIA_E3_MAIN_STEPS:
+        sha = resolve_pinned_revision("EleutherAI/pythia-160m", f"step{step}")
+        assert len(sha) == 40
+    for model_id in (
+        "EleutherAI/pythia-70m",
+        "EleutherAI/pythia-160m-seed1",
+        "EleutherAI/pythia-160m-seed2",
+        "EleutherAI/pythia-410m",
+    ):
+        for step in PYTHIA_E3_REPLICATION_STEPS:
+            sha = resolve_pinned_revision(model_id, f"step{step}")
+            assert len(sha) == 40
+    for step in PYTHIA_E3_DYNAMIC_STEPS:
+        assert step in PYTHIA_E3_MAIN_STEPS
+        sha = resolve_pinned_revision("EleutherAI/pythia-160m", f"step{step}")
+        assert len(sha) == 40
+
+
+def test_real_four_tokenizers_tokens_le_utf8_bytes() -> None:
+    """Verify byte-level pre-filter invariant len(tokens) <= len(utf8_bytes) on all 4 FILTER_TOKENIZER_IDS."""
+    from transformers import AutoTokenizer
+    from sdpa_dynamics.data import (
+        FILTER_TOKENIZER_IDS,
+        _encode_no_special,
+        resolve_pinned_revision,
+    )
+
+    samples = [
+        "",
+        "Hello world",
+        "The quick brown fox jumps over the lazy dog.\n",
+        "def f(x):\n    return [i * 2 for i in range(x) if i % 3 == 0]\n",
+        "Café naïve résumé — α + β → ∞; 日本語テスト; 🚀🔥✨",
+        "   \t\n  1234567890 !@#$%^&*()_+ ",
+    ]
+    assert len(FILTER_TOKENIZER_IDS) == 4
+    for model_id in FILTER_TOKENIZER_IDS:
+        rev = resolve_pinned_revision(model_id, "main")
+        tok = AutoTokenizer.from_pretrained(model_id, revision=rev, local_files_only=True)
+        for text in samples:
+            n_bytes = len(text.encode("utf-8"))
+            n_toks = len(_encode_no_special(tok, text))
+            assert n_toks <= n_bytes, (
+                f"{model_id} produced {n_toks} tokens > {n_bytes} UTF-8 bytes for {text!r}"
+            )
+

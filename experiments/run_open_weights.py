@@ -116,6 +116,7 @@ def _ensure_runtime_imports() -> None:
         Qwen3ForCausalLM,
     )
 
+    # Legacy pilot-only probers imported explicitly from sdpa_dynamics.probe_hf (not re-exported by sdpa_dynamics).
     from sdpa_dynamics.probe_hf import probe_hf_model, probe_loaded_model
 
     globals().update(

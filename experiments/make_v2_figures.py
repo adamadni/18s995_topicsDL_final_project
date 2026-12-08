@@ -88,11 +88,9 @@ def _select_and_verify_primary_file(
             if full_matches:
                 return full_matches[0]
         return matches[0]
-    if require_final:
-        raise ValueError(
-            f"Primary model '{primary_model}' not found among {[str(fp) for fp, _ in loaded]}."
-        )
-    return loaded[0]
+    raise ValueError(
+        f"Primary model '{primary_model}' not found among {[str(fp) for fp, _ in loaded]}."
+    )
 
 
 def build_all_figures(

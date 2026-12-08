@@ -20,10 +20,13 @@ def file_sha256(path: Path) -> str:
 def assert_phase0_gates_passed(
     tier: str,
     gates_path: Path = Path("results/phase0/gates.json"),
-    offline_smoke: bool = False,
+    *,
+    experiment: str = "",
+    route_only: bool = False,
+    static_only: bool = False,
 ) -> Optional[dict[str, Any]]:
-    """Enforce G12: non-smoke runs require a passing Phase 0 gate record (G0_pass & valid G1_branch)."""
-    if tier == "smoke" or offline_smoke:
+    """Enforce G12: non-smoke runs require passing Phase 0 gates, valid metadata.tier, and authorized branch."""
+    if tier == "smoke":
         return None
     if not gates_path.exists():
         raise RuntimeError(
@@ -31,21 +34,43 @@ def assert_phase0_gates_passed(
             f"Run experiments/run_phase0_gates.py and confirm scope freeze before running tier='{tier}'."
         )
     data = json.loads(gates_path.read_text(encoding="utf-8"))
-    meta_tier = data.get("metadata", {}).get("tier")
-    if meta_tier == "smoke":
+    metadata = data.get("metadata")
+    meta_tier = metadata.get("tier") if isinstance(metadata, dict) else None
+    if not meta_tier:
         raise RuntimeError(
-            f"Phase 0 gates file {gates_path} was generated at tier='smoke' and cannot authorize tier='{tier}'."
+            f"Phase 0 gates file {gates_path} is missing metadata.tier; cannot authorize tier='{tier}'."
+        )
+    if meta_tier not in ("pilot", "full"):
+        raise RuntimeError(
+            f"Phase 0 gates file {gates_path} has metadata.tier={meta_tier!r} and cannot authorize tier='{tier}'."
         )
     verdicts = data.get("verdicts", {})
     if verdicts.get("G0_pass") is not True:
         raise RuntimeError(
             f"Phase 0 G0 failed in {gates_path} (G0_pass={verdicts.get('G0_pass')!r}); halting tier='{tier}'."
         )
+    marin_stop = bool(verdicts.get("marin_stop_trigger")) or bool(
+        data.get("marin_audit", {}).get("role_classification", {}).get("stop_trigger_contradicts_labels")
+    )
+    if marin_stop:
+        raise RuntimeError(
+            f"Phase 0 marin_stop_trigger is set in {gates_path}; halting tier='{tier}' pending owner review."
+        )
     g1_branch = verdicts.get("G1_branch")
-    if g1_branch in (None, "", "bos_reversal_halt_owner_decision", "bos_undefined_halt_or_review"):
+    if g1_branch not in ("pass_full_gpu_grid", "fail_in_text_use_route_only"):
         raise RuntimeError(
             f"Phase 0 G1 branch in {gates_path} does not authorize E1-E4 (G1_branch={g1_branch!r}); halting tier='{tier}'."
         )
+    if g1_branch == "fail_in_text_use_route_only":
+        exp_upper = experiment.strip().upper()
+        if exp_upper == "E2B" and not route_only:
+            raise RuntimeError(
+                f"Phase 0 G1_branch='fail_in_text_use_route_only' in {gates_path} refuses E2b without --route-only."
+            )
+        if exp_upper == "E3" and not static_only:
+            raise RuntimeError(
+                f"Phase 0 G1_branch='fail_in_text_use_route_only' in {gates_path} refuses E3 dynamic pass; re-run with --static-only."
+            )
     return data
 
 

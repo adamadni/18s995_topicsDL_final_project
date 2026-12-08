@@ -426,12 +426,11 @@ def measure_discrete_sphere_gamma(
     bins = make_log_position_bins(n_tokens, start=16, n_bins=12)
 
     fit_res: dict[str, Any] = {}
-    scale_mult = 1.0
-    c_grid_used = C_GRID_25.copy()
+    c_grid_used = C_GRID_25.astype(np.float64, copy=True)
     sampled_rows_ref: list[np.ndarray] = []
+    max_attempts = 5
 
-    for _attempt in range(5):
-        c_grid_used = C_GRID_25 * scale_mult
+    for attempt in range(max_attempts):
         n_bins = len(bins)
         K = c_grid_used.size
         h_sum_all = np.zeros((n_bins, K), dtype=np.float64)
@@ -477,14 +476,15 @@ def measure_discrete_sphere_gamma(
         )
         if fit_res["n_censored_low"] == 0 and fit_res["n_censored_high"] == 0 and fit_res["defined"]:
             break
+        if attempt == max_attempts - 1:
+            break
         if fit_res["n_censored_high"] > 0 and fit_res["n_censored_low"] == 0:
-            scale_mult *= 4.0
+            c_grid_used = c_grid_used * 4.0
         elif fit_res["n_censored_low"] > 0 and fit_res["n_censored_high"] == 0:
-            scale_mult /= 4.0
+            c_grid_used = c_grid_used / 4.0
         else:
-            # Span both ends if somehow both are censored on 25 points
+            # Span both ends cleanly on 25 points without losing widening on next iteration
             c_grid_used = np.geomspace(c_grid_used[0] / 4.0, c_grid_used[-1] * 4.0, len(C_GRID_25), dtype=np.float64)
-            scale_mult = float(c_grid_used[0] / C_GRID_25[0])
 
     return {
         "n_tokens": int(n_tokens),

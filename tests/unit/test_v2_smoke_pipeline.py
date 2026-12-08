@@ -244,3 +244,168 @@ def test_g10_figures_explicit_primary_model_and_strict_final_guards(tmp_path: Pa
     with pytest.raises(ValueError, match="missing figures"):
         build_all_figures(rdir, fdir, require_final=True)
 
+
+def test_item1_gate_enforcement_all_branches(tmp_path: Path) -> None:
+    """Item 1: test every branch of assert_phase0_gates_passed, --offline-smoke above smoke, and E2b/E3 CLI refusal."""
+    exp_dir = str(REPO_ROOT / "experiments")
+    if exp_dir not in sys.path:
+        sys.path.insert(0, exp_dir)
+    from _v2_common import assert_phase0_gates_passed
+
+    missing_gates = tmp_path / "missing_gates.json"
+
+    # --offline-smoke must NOT bypass the gate check above tier='smoke'
+    for cli in ("run_e2a.py", "run_e2b.py", "run_e3.py", "run_e4.py"):
+        proc = _run_py(
+            REPO_ROOT / "experiments" / cli,
+            "--tier", "pilot",
+            "--offline-smoke",
+            "--gates-path", str(missing_gates),
+            "--output-dir", str(tmp_path / f"offline_{cli}"),
+        )
+        assert proc.returncode != 0, f"{cli} --tier pilot --offline-smoke bypassed gate check"
+        assert "Phase 0 gates" in proc.stderr
+
+    def _write_gates(name: str, payload: dict) -> Path:
+        p = tmp_path / name
+        p.write_text(json.dumps(payload), encoding="utf-8")
+        return p
+
+    # Reject missing metadata or missing metadata.tier or smoke tier
+    no_meta = _write_gates("no_meta.json", {"verdicts": {"G0_pass": True, "G1_branch": "pass_full_gpu_grid"}})
+    with pytest.raises(RuntimeError, match="missing metadata.tier"):
+        assert_phase0_gates_passed("pilot", no_meta)
+
+    empty_tier = _write_gates("empty_tier.json", {"metadata": {}, "verdicts": {"G0_pass": True, "G1_branch": "pass_full_gpu_grid"}})
+    with pytest.raises(RuntimeError, match="missing metadata.tier"):
+        assert_phase0_gates_passed("pilot", empty_tier)
+
+    smoke_tier = _write_gates("smoke_tier.json", {"metadata": {"tier": "smoke"}, "verdicts": {"G0_pass": True, "G1_branch": "pass_full_gpu_grid"}})
+    with pytest.raises(RuntimeError, match="tier='smoke'"):
+        assert_phase0_gates_passed("pilot", smoke_tier)
+
+    # Reject G0 failure
+    bad_g0 = _write_gates("bad_g0.json", {"metadata": {"tier": "pilot"}, "verdicts": {"G0_pass": False, "G1_branch": "pass_full_gpu_grid"}})
+    with pytest.raises(RuntimeError, match="G0 failed"):
+        assert_phase0_gates_passed("pilot", bad_g0)
+
+    # Reject marin_stop_trigger above smoke (even if G0_pass=True & pass_full_gpu_grid), allow smoke
+    marin_stop = _write_gates(
+        "marin_stop.json",
+        {
+            "metadata": {"tier": "pilot"},
+            "verdicts": {"G0_pass": True, "G1_branch": "pass_full_gpu_grid", "marin_stop_trigger": True},
+        },
+    )
+    assert assert_phase0_gates_passed("smoke", marin_stop) is None
+    with pytest.raises(RuntimeError, match="marin_stop_trigger"):
+        assert_phase0_gates_passed("pilot", marin_stop)
+    with pytest.raises(RuntimeError, match="marin_stop_trigger"):
+        assert_phase0_gates_passed("full", marin_stop)
+
+    # Reject halting/undefined/unknown G1 branches
+    for bad_branch in ("text_undefined", "bos_undefined_halt_or_review", "bos_reversal_halt_owner_decision", "bogus"):
+        p_bad = _write_gates(
+            f"bad_{bad_branch}.json",
+            {"metadata": {"tier": "pilot"}, "verdicts": {"G0_pass": True, "G1_branch": bad_branch, "marin_stop_trigger": False}},
+        )
+        with pytest.raises(RuntimeError, match="G1 branch"):
+            assert_phase0_gates_passed("pilot", p_bad)
+
+    # fail_in_text_use_route_only branch rules
+    route_only_gates = _write_gates(
+        "route_only.json",
+        {
+            "metadata": {"tier": "pilot"},
+            "verdicts": {"G0_pass": True, "G1_branch": "fail_in_text_use_route_only", "marin_stop_trigger": False},
+        },
+    )
+    assert assert_phase0_gates_passed("pilot", route_only_gates, experiment="E1") is not None
+    assert assert_phase0_gates_passed("pilot", route_only_gates, experiment="E2a") is not None
+    assert assert_phase0_gates_passed("pilot", route_only_gates, experiment="E4") is not None
+    assert assert_phase0_gates_passed("pilot", route_only_gates, experiment="E2b", route_only=True) is not None
+    assert assert_phase0_gates_passed("pilot", route_only_gates, experiment="E3", static_only=True) is not None
+
+    with pytest.raises(RuntimeError, match="--route-only"):
+        assert_phase0_gates_passed("pilot", route_only_gates, experiment="E2b", route_only=False)
+    with pytest.raises(RuntimeError, match="--static-only"):
+        assert_phase0_gates_passed("pilot", route_only_gates, experiment="E3", static_only=False)
+
+    # Verify actual CLIs refuse under fail_in_text_use_route_only without --route-only / --static-only
+    p_e2b = _run_py(
+        REPO_ROOT / "experiments" / "run_e2b.py",
+        "--tier", "pilot", "--offline-smoke", "--gates-path", str(route_only_gates),
+        "--output-dir", str(tmp_path / "e2b_refuse"),
+    )
+    assert p_e2b.returncode != 0 and "--route-only" in p_e2b.stderr
+
+    p_e3 = _run_py(
+        REPO_ROOT / "experiments" / "run_e3.py",
+        "--tier", "pilot", "--offline-smoke", "--gates-path", str(route_only_gates),
+        "--output-dir", str(tmp_path / "e3_refuse"),
+    )
+    assert p_e3.returncode != 0 and "--static-only" in p_e3.stderr
+
+    # pass_full_gpu_grid allows everything
+    full_gates = _write_gates(
+        "full_ok.json",
+        {"metadata": {"tier": "full"}, "verdicts": {"G0_pass": True, "G1_branch": "pass_full_gpu_grid", "marin_stop_trigger": False}},
+    )
+    for exp in ("E1", "E2a", "E2b", "E3", "E4"):
+        assert assert_phase0_gates_passed("full", full_gates, experiment=exp) is not None
+
+
+def test_item6_figures_missing_primary_fails_with_and_without_final(tmp_path: Path) -> None:
+    """Item 6: _select_and_verify_primary_file / build_all_figures never fall back to loaded[0]."""
+    exp_dir = str(REPO_ROOT / "experiments")
+    if exp_dir not in sys.path:
+        sys.path.insert(0, exp_dir)
+    from make_v2_figures import _select_and_verify_primary_file, build_all_figures
+
+    rdir = tmp_path / "results"
+    fdir = tmp_path / "figures"
+
+    def _w(rel: str, data: dict) -> Path:
+        p = rdir / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return p
+
+    _w("e1/e1_results.json", {
+        "tier": "pilot",
+        "n_seeds": 2,
+        "curve_rows": [{"init_mode": "uniform", "n_tokens": 64, "sigma_layer0_mean": 1.0, "content_entropy_layer0_mean": 2.0, "erank_non_bos_final_mean": 10.0}],
+    })
+    _w("e2a/e2a_pythia-160m_natural.json", {
+        "tier": "pilot", "n_docs": 32, "model_id": "EleutherAI/pythia-160m", "main_first_token": "TEXT",
+        "conditions": {"TEXT": {"median_gamma_non_positional": {"defined": False}, "median_gamma_positional_only": {"defined": False}, "finite_size_gamma_refs": {"defined": False}}},
+    })
+    # E2b contains ONLY gpt2 (missing EleutherAI/pythia-160m)
+    gpt2_e2b = _w("e2b/e2b_gpt2_natural.json", {
+        "tier": "pilot", "n_docs": 32, "model_id": "openai-community/gpt2", "main_first_token": "TEXT", "eval_length": 512,
+        "I1": {"TEXT_ctx512": {"points": []}}, "route_I3_I4": {}, "I6": {},
+    })
+    _w("e3/e3_pythia-160m.json", {
+        "tier": "pilot", "n_docs": 32, "model_id": "EleutherAI/pythia-160m",
+        "conditions": {"TEXT": {"static_trajectory": []}},
+    })
+    _w("e4/e4_pythia-160m.json", {
+        "tier": "pilot", "n_docs": 32, "model_id": "EleutherAI/pythia-160m",
+        "conditions": {"TEXT": {"B1_by_c": {}, "B2_by_c": {}}},
+    })
+
+    with pytest.raises(ValueError, match="EleutherAI/pythia-160m"):
+        _select_and_verify_primary_file([gpt2_e2b], "EleutherAI/pythia-160m", require_final=False)
+
+    with pytest.raises(ValueError, match="EleutherAI/pythia-160m"):
+        build_all_figures(rdir, fdir, require_final=False)
+
+    # Also upgrade all present files to tier="full" and check require_final=True still refuses fallback
+    for p in rdir.rglob("*.json"):
+        d = json.loads(p.read_text(encoding="utf-8"))
+        d["tier"] = "full"
+        p.write_text(json.dumps(d), encoding="utf-8")
+    with pytest.raises(ValueError, match="EleutherAI/pythia-160m"):
+        _select_and_verify_primary_file([gpt2_e2b], "EleutherAI/pythia-160m", require_final=True)
+    with pytest.raises(ValueError, match="EleutherAI/pythia-160m"):
+        build_all_figures(rdir, fdir, require_final=True)
