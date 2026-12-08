@@ -1,7 +1,7 @@
 {
   "domain": "natural",
   "experiment": "E2a",
-  "git_commit": "e1bbd62c747e397223c26817c7a2c32c33c6f5e3",
+  "git_commit": "5b33319a0882291343e5681551368049b20ccbb2",
   "models": [
     {
       "domain": "natural",
@@ -61,22 +61,22 @@
         "finite_size_gaussian_in_ci": false,
         "supported_excludes_zero": false
       },
-      "main_condition": "TEXT",
+      "main_condition": "BOS",
       "median_gamma": {
         "alpha": 0.05,
-        "ci_high": -0.12300173920228961,
-        "ci_low": -0.3428524779299182,
+        "ci_high": -0.3473133287562257,
+        "ci_low": -0.6178147785819459,
         "defined": true,
-        "estimate": -0.22067207793088833,
+        "estimate": -0.5250435719013071,
         "n_docs": 32,
         "n_resamples": 1000,
         "n_valid_resamples": 1000,
         "resampling_unit": "document"
       },
-      "model_id": "EleutherAI/pythia-160m"
+      "model_id": "marin-community/delphi-2e19-157Mparams-25.8Btokens"
     }
   ],
   "n_docs": 32,
   "tier": "pilot",
-  "timestamp": "2026-12-08T12:35:43Z"
+  "timestamp": "2026-12-08T19:44:44Z"
 }
