@@ -1,0 +1,29 @@
+{
+  "domain": "natural",
+  "experiment": "E2b",
+  "git_commit": "970e44c54d44a960d38d4aae8b1a6d03509b766a",
+  "models": [
+    {
+      "h1b": {
+        "evaluated": true,
+        "falsified": false,
+        "i6_produces_same_change": false,
+        "positive_i1_slope": true,
+        "supported": true
+      },
+      "h1c": {
+        "evaluated": true,
+        "falsified": false,
+        "i3_positive_excludes_zero": true,
+        "i4_positive_excludes_zero": true,
+        "sink_mediated_pattern": false,
+        "supported": true
+      },
+      "model_id": "EleutherAI/pythia-160m"
+    }
+  ],
+  "n_docs": 32,
+  "route_only": false,
+  "tier": "pilot",
+  "timestamp": "2026-12-08T19:37:35Z"
+}
