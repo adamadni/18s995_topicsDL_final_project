@@ -1309,6 +1309,7 @@ def run_exp2c(
             "pearson_sink1_vs_cosine_non_bos": _safe_pearsonr(sink1, cos_nb),
             "spearman_sink1_vs_cosine_non_bos": _safe_spearmanr(sink1, cos_nb),
             "pearson_bos_norm_vs_erank_gap": _safe_pearsonr(bos_norm, erank_gap),
+            # G14: pilot-only legacy terminology (v2 pipeline uses logit_spread / logit_gap).
             "pearson_beta_eff_vs_attn_entropy": _safe_pearsonr(beta_std, ent),
         }
 
@@ -1645,7 +1646,7 @@ def _plot_exp2a(exp2a: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
     ax.set_title("(a) First-Token Sink Emergence")
     ax.legend(loc="best", frameon=True, framealpha=0.88)
 
-    # (b) Effective inverse temperature beta_eff
+    # (b) Effective inverse temperature (pilot-only legacy beta_eff label; v2 uses logit_spread / logit_gap)
     ax = axes[0, 1]
     ax2 = ax.twinx()
     ax2.spines["top"].set_visible(False)
@@ -1655,7 +1656,7 @@ def _plot_exp2a(exp2a: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
         color=FAMILY_COLORS["pythia"],
         marker="o",
         lw=2.0,
-        label="Pythia beta_eff (std)",
+        label="Pythia pilot beta_eff (v2: logit_spread)",
     )
     l2 = ax.plot(
         m_x,
@@ -1663,7 +1664,7 @@ def _plot_exp2a(exp2a: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
         color=FAMILY_COLORS["marin"],
         marker="s",
         lw=2.0,
-        label="Marin beta_eff (std)",
+        label="Marin pilot beta_eff (v2: logit_spread)",
     )
     l3 = ax2.plot(
         p_x,
@@ -1688,9 +1689,9 @@ def _plot_exp2a(exp2a: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
     ax.axvline(sep_x, color="#666666", ls="-.", lw=1.0, alpha=0.6)
     ax.set_xticks(range(len(all_x_labels)))
     ax.set_xticklabels(all_x_labels, fontsize=8.5)
-    ax.set_ylabel("Effective temperature beta_eff (logit std)")
+    ax.set_ylabel("Effective temperature beta_eff (pilot legacy; v2: logit_spread)")
     ax2.set_ylabel("Mean max pre-softmax logit")
-    ax.set_title("(b) Effective Inverse Temperature Control")
+    ax.set_title("(b) Effective Inverse Temperature Control (Pilot Legacy Labels)")
     lines = l1 + l2 + l3 + l4
     ax.legend(lines, [l.get_label() for l in lines], loc="best", frameon=True, framealpha=0.88)
 
@@ -1872,7 +1873,7 @@ def _plot_exp2b(exp2b: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
     ax.set_title("(a) Layer-Wise First-Token Sink")
     ax.legend(loc="best", frameon=True, framealpha=0.88)
 
-    # (b) Layer-wise beta_eff and entropy
+    # (b) Layer-wise effective temperature (pilot-only legacy beta_eff label; v2 uses logit_spread / logit_gap) and entropy
     ax = axes[0, 1]
     ax2 = ax.twinx()
     ax2.spines["top"].set_visible(False)
@@ -1888,7 +1889,7 @@ def _plot_exp2b(exp2b: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
             ls="-",
             lw=1.9,
             markersize=4.5,
-            label=f"{label} beta_eff",
+            label=f"{label} pilot beta_eff (v2: logit_spread)",
         )
         lines += ax2.plot(
             xs,
@@ -1900,9 +1901,9 @@ def _plot_exp2b(exp2b: dict[str, Any], fig_dir: Path, quick: bool) -> Path:
             label=f"{label} H(attn) (R)",
         )
     ax.set_xlabel("Layer index")
-    ax.set_ylabel("Effective temperature beta_eff (logit std)")
+    ax.set_ylabel("Effective temperature beta_eff (pilot legacy; v2: logit_spread)")
     ax2.set_ylabel("Attention entropy H (nats)")
-    ax.set_title("(b) Effective Temperature & Attention Entropy")
+    ax.set_title("(b) Effective Temperature & Attention Entropy (Pilot Legacy Labels)")
     ax.legend(
         lines,
         [l.get_label() for l in lines],

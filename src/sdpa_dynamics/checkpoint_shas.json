@@ -1,0 +1,179 @@
+{
+  "huggingface_hub_version": "2.6.0",
+  "repos": {
+    "EleutherAI/pythia-160m": {
+      "canonical_id": "EleutherAI/pythia-160m",
+      "main_weight_hashes": {
+        "model.safetensors": "29d2e457a664e41c12c735f20a36dc0956a665f614a54ce5db21a32e75965270",
+        "pytorch_model.bin": "8d856725c4a8266f10568cc1269948fc851e2aed1fb230036af2eac68e9df072"
+      },
+      "revisions": {
+        "main": "50f5173d932e8e61f858120bcb800b97af589f46",
+        "step0": "0cf035e7d55e9b2fbec7f2db0c0c32670146b9b1",
+        "step1000": "f711eaa4e5158955f6fcdff84a2145158b739f77",
+        "step10000": "bb9bd9573b772c899bda5206af551645138ceed8",
+        "step100000": "c507d0e63f5a7a833b1b1866116a04cc3e74dc70",
+        "step128": "e08223aa854be50565a8513f9aab98187be4c023",
+        "step143000": "b56d9bee36300031aeea723b73c4d62ac7fa71a2",
+        "step16": "63c67c9feacd26ef4cf1e45c576fb4c6885ca9d2",
+        "step16000": "13af86250de4e88e9c788ba8d7fb5b0e8a4afb7a",
+        "step2000": "a4817f95aaebbfddd0763a6a027f5be6bd2c9246",
+        "step256": "5a8c103fce333776b946ec5d7a9beb8a24419f96",
+        "step3000": "c700948d4999bd3f4a0b467e8d45e299f83dace1",
+        "step32000": "dfead30ed6021412baa93aac4dbb31f1ee82033d",
+        "step4000": "b0f0e0245cd0942bcf9389f4145bc9c8cd2517fd",
+        "step5000": "37f757103d785d3a314240c71e57cbe2408113e5",
+        "step512": "700e8c2b860f97ff8fc55b237e75e92ada629553",
+        "step6000": "da2dcd5935322e9eadb32c7ff115b97840c14387",
+        "step64": "a9f1c3d4059850c7274aee198cb59578fb77802d",
+        "step64000": "aac0de458f9106a48f9e58f4ad7ba03f86753932",
+        "step7000": "b7d26a738f992b7b79a3e1f7529849ff112bd9c4",
+        "step8000": "efd022a43b3330576e60ae82bf5d71619f404997",
+        "step9000": "dd36b3a5aabfb33f976ff5f1936fcfa017930515"
+      }
+    },
+    "EleutherAI/pythia-160m-seed1": {
+      "canonical_id": "EleutherAI/pythia-160m-seed1",
+      "main_weight_hashes": {
+        "model.safetensors": "04b9c2696fbcffeabf656a445c58bd8be5d03ae3674f4b50081a3940c26d40e0",
+        "pytorch_model.bin": "f5ac2d290390d874ac62012281f0bc557bd0b325e3ddb66b32301045275de594"
+      },
+      "revisions": {
+        "main": "5ed55222b3092e69edcfa5fa646b7aac0b7e03d9",
+        "step0": "e0512b7e8a9dad09e681ba0b8aa3e1d59be02f58",
+        "step1000": "00d3e43a638c12e3977c0179cc79f8b4c2490982",
+        "step10000": "37cfeed3312c56f8c011d20bb4a238ed92ea84b3",
+        "step100000": "692d09b38ab18d5a4cf8c1ae1875be702af06213",
+        "step128": "9e2ffd5b94417b4f72618bc2c7887bcc6decd2f4",
+        "step143000": "55b3cacda157ace46fb7f6f5118d79f230fb8158",
+        "step16": "8328831c70f3423913f27c352cb4d9f3e1b9bcb8",
+        "step16000": "6d843f60eb89ee53f7cec8fb41ee1a6216ce1008",
+        "step2000": "f8f351a83778e280daf4fe9e6194619f09bdae86",
+        "step256": "23c2e22e605cd300865484be5318f2388deaf9a4",
+        "step3000": "d5da6ddcfdf2a2b6fbe696218321a6e999fd7ba3",
+        "step32000": "aa12b3100048975793e15f0dc57d2972793e1633",
+        "step4000": "272d9891ebc79eff5fc75a1c510f7e8ad8838b6b",
+        "step5000": "e45da867b871ed310d71561a53c57ca25ec52a92",
+        "step512": "70e8f0dbc1df29a190486a34aa2667d4de31a6b4",
+        "step6000": "c4ad60e37941efbf404be3ba261f30e94912e991",
+        "step64": "d5f8274285bf483d9ddb947e864df90a4b6eadd6",
+        "step64000": "7ec25f067825535775c23a8c94cb991283ddee39",
+        "step7000": "f4e2101ab975e48f189c7799d2d4e236fa19caca",
+        "step8000": "e5d429b40dd11a5856af4b2f1924f16ac5f84fe5",
+        "step9000": "8eb00b4677cc1257d32a1c5ee4c9295acea77bf7"
+      }
+    },
+    "EleutherAI/pythia-160m-seed2": {
+      "canonical_id": "EleutherAI/pythia-160m-seed2",
+      "main_weight_hashes": {
+        "model.safetensors": "f11c990108b1169dc7103af91c47b65834473e57eb6b44e511bb633eb951e9ac",
+        "pytorch_model.bin": "8c609851f39de9f6901d0db426e147b01d0ee5e267de451f84ba17030a2ce4fc"
+      },
+      "revisions": {
+        "main": "6e9b9f6270d1d624f9d7188c1e8909600c4efae2",
+        "step0": "67161ff839bd4e0cd21868ea8096d533576ef6e9",
+        "step1000": "8b6c38e87a252a7c9f85f5c1e1e8119a9eb344df",
+        "step10000": "4b89676f2b36623109b50b04f1928d601a31351c",
+        "step100000": "6ad1bc07b8fc6c1b23095c97e4ba907eafcbeb19",
+        "step128": "bd467ab3e2113d452c9da4a1ef2a47dd29dacd5c",
+        "step143000": "119737fa89f0d5cf8088e07b7f70f6434cb665dc",
+        "step16": "3162ab1d707a3a7ac1c4a0fa5e3207995d2a3d97",
+        "step16000": "da9f2e0d2364b592c0021170a1e0682e0417ff23",
+        "step2000": "b9e11cd228f272561b1bdbda208934ce19f0a3ed",
+        "step256": "1380c5c3a2d113edd1a971939ffd7a0bb4a97697",
+        "step3000": "a6124d29ca47490cdc35f9292d22eccbfbf6038b",
+        "step32000": "5071a33361d1719a3f1c6d3848047018c1b97593",
+        "step4000": "6ee333e918c719cc7889cfe10c09acdc8719eaa8",
+        "step5000": "78d59f1bae6de91038d156fdad1b98a1d6b52cfd",
+        "step512": "a91d795fcc1bda8c051a9406db38a8197d33ebd3",
+        "step6000": "f9a489701feb716c5b775d19e0378b14cbf6e54e",
+        "step64": "97d8f722420ba571b8540d0dc3aa09c26fb32518",
+        "step64000": "35321ddda3e9acf17a06c864c102c8c471f15351",
+        "step7000": "47d3aa309e1cf6f3539afd6d46072f789f49ba37",
+        "step8000": "56d8dad9f91b9bc599a431c964b3d1e4607ad9c7",
+        "step9000": "e591ed73e6cd0d01082399bb8c986c4e321b9e5a"
+      }
+    },
+    "EleutherAI/pythia-410m": {
+      "canonical_id": "EleutherAI/pythia-410m",
+      "main_weight_hashes": {
+        "model.safetensors": "3e09001631bb18ec8a6f4522f8e6ab26a53099e69228f9822adc91bfbe27511b",
+        "pytorch_model.bin": "786bd9bcde112a970e1614807cbb23999482de65fc05c3e0795198719b5e1543"
+      },
+      "revisions": {
+        "main": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
+        "step0": "8bba10b3d3588a20deaaeacca9efc46a680ca91d",
+        "step1000": "1091939841611a37efe2bdfdf2bfd4f7778b0b0c",
+        "step143000": "bba6a464f54bbf08fc174cfb351d9794d58af21d",
+        "step16000": "8446851c14ad5b18ec87ab6ecf9c1a068346293b",
+        "step2000": "e7a3d8e06fe8cc3b169828c61bb8bc2bea4d705c",
+        "step32000": "e96fca70a425a39753c9f54a2cf74421606a33ac",
+        "step4000": "bbae7110cd5c6718b1e655c87a455527760a4f6b",
+        "step512": "c34decdeaf02e4b2afd98c6bfd9ab2b094964c27",
+        "step64000": "37bf1f8c73edcdf706fa955c6fb4bf9927f88386",
+        "step8000": "8e89b393da981e212cfdf890de1fe7dbc2d8b6b9"
+      }
+    },
+    "EleutherAI/pythia-70m": {
+      "canonical_id": "EleutherAI/pythia-70m",
+      "main_weight_hashes": {
+        "model.safetensors": "ebfa4e2f18696ebd83716a0d39fe2c025f2ff8483f72a83ca59c475692fc9d15",
+        "pytorch_model.bin": "f629437d6fe950ffda3ef94f6a956a1bb63a2e79e03c296c92fe208999aeb092"
+      },
+      "revisions": {
+        "main": "a39f36b100fe8a5377810d56c3f4789b9c53ac42",
+        "step0": "87c8ac0ba129db9b084502d341c6ca8dec0fa01f",
+        "step1000": "0fa739a8417c3c7d2a98ed3b283cacec67fd61df",
+        "step10000": "ba8ccb7bc7edb63c54939d6c26cb40486d1c3d3b",
+        "step143000": "de3e4e2d6cbb3b1a51f90fe153ea51fcd8c7c852",
+        "step16000": "0f7e8c5cf8516bd66e2d994c9468806e182616ca",
+        "step2000": "978373d6e469beb1131434e60a4c3cad051620a2",
+        "step32000": "9cfc9da903b5d222d871ad599891f113abb834e6",
+        "step4000": "904ea85340922718b8b68c56f9ee1fef30bb313a",
+        "step50000": "9e248145b8da9f43ba82dbb9c3e14a4047d8f3b4",
+        "step512": "8c6e2534e332a9122404629fdb4bac11bf68689c",
+        "step64000": "711835453cce260cc654b2db2ec0578693579b97",
+        "step8000": "f912434e6d0ecb727c8dbe3721de8749a29f92c1"
+      }
+    },
+    "HuggingFaceTB/SmolLM2-135M": {
+      "canonical_id": "HuggingFaceTB/SmolLM2-135M",
+      "main_weight_hashes": {
+        "model.safetensors": "80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1"
+      },
+      "revisions": {
+        "main": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2"
+      }
+    },
+    "allenai/OLMo-2-0425-1B": {
+      "canonical_id": "allenai/OLMo-2-0425-1B",
+      "main_weight_hashes": {
+        "model-00001-of-00002.safetensors": "c52e4ac8bf4867e698d908f9e8c2b84aa891b91dff066d46bf2a7cf453ad77fb",
+        "model-00002-of-00002.safetensors": "5f80762572fe28aca49b01b98895d96ca529b9792fc10925a977a161ad768d30"
+      },
+      "revisions": {
+        "main": "a1847dff35000b4271fa70afc5db10fd29fedbdf"
+      }
+    },
+    "marin-community/delphi-2e19-157Mparams-25.8Btokens": {
+      "canonical_id": "marin-community/delphi-2e19-157Mparams-25.8Btokens",
+      "main_weight_hashes": {
+        "model.safetensors": "f14ef5f17289481482b5db3f7099c82e5292691086e2141ada364a04473c7f6b"
+      },
+      "revisions": {
+        "main": "28ba06876e40bb058567492e5b0a198511c9ebb6"
+      }
+    },
+    "openai-community/gpt2": {
+      "canonical_id": "openai-community/gpt2",
+      "main_weight_hashes": {
+        "model.safetensors": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+        "pytorch_model.bin": "7c5d3f4b8b76583b422fcb9189ad6c89d5d97a094541ce8932dce3ecabde1421"
+      },
+      "revisions": {
+        "main": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+      }
+    }
+  },
+  "retrieved_date": "2026-12-08"
+}

@@ -37,13 +37,77 @@ FILTER_TOKENIZER_IDS: tuple[str, ...] = (
     "EleutherAI/pythia-160m",
     "HuggingFaceTB/SmolLM2-135M",
     "marin-community/delphi-2e19-157Mparams-25.8Btokens",
-    "gpt2",
+    "openai-community/gpt2",
 )
+
+MODEL_ID_ALIASES: dict[str, str] = {
+    "gpt2": "openai-community/gpt2",
+    "HuggingFaceTB/SmolLM2-135M-8k": "HuggingFaceTB/SmolLM2-135M",
+}
+
+CHECKPOINT_SHAS_PATH: Path = Path(__file__).resolve().parent / "checkpoint_shas.json"
+_CHECKPOINT_SHAS_CACHE: Optional[dict[str, Any]] = None
+
+
+def canonicalize_model_id(model_id: str) -> str:
+    """Resolve known repo aliases (e.g., gpt2 -> openai-community/gpt2)."""
+    return MODEL_ID_ALIASES.get(str(model_id), str(model_id))
+
+
+def load_checkpoint_shas() -> dict[str, Any]:
+    """Load the committed 40-char HF commit SHA pin table (never refetches at runtime)."""
+    global _CHECKPOINT_SHAS_CACHE
+    if _CHECKPOINT_SHAS_CACHE is None:
+        if not CHECKPOINT_SHAS_PATH.is_file():
+            raise FileNotFoundError(f"Missing checkpoint SHA pin file: {CHECKPOINT_SHAS_PATH}")
+        _CHECKPOINT_SHAS_CACHE = json.loads(CHECKPOINT_SHAS_PATH.read_text(encoding="utf-8"))
+    return _CHECKPOINT_SHAS_CACHE
+
+
+def resolve_pinned_revision(model_id: str, revision: str = "main") -> str:
+    """Resolve a branch/step revision strictly to a 40-char commit SHA from checkpoint_shas.json.
+
+    Raises KeyError if the repo or revision is missing (never falls back to branch names).
+    """
+    canon = canonicalize_model_id(model_id)
+    table = load_checkpoint_shas()
+    repos = table.get("repos", {})
+    if canon not in repos:
+        raise KeyError(
+            f"Model '{model_id}' (canonical '{canon}') not found in {CHECKPOINT_SHAS_PATH.name}. "
+            f"Registered repos: {sorted(repos.keys())}"
+        )
+    revs = repos[canon].get("revisions", {})
+    if revision in revs:
+        sha = str(revs[revision])
+    elif len(revision) == 40 and revision in set(revs.values()):
+        sha = str(revision)
+    else:
+        raise KeyError(
+            f"Revision '{revision}' for '{canon}' is not pinned in {CHECKPOINT_SHAS_PATH.name}. "
+            f"Available revisions: {sorted(revs.keys())}"
+        )
+    if len(sha) != 40 or any(ch not in "0123456789abcdef" for ch in sha.lower()):
+        raise ValueError(f"Invalid pinned SHA '{sha}' for {canon}@{revision}")
+    return sha
+
+
+def _pinned_weight_sha256(model_id: str) -> str:
+    repos = load_checkpoint_shas().get("repos", {})
+    w_map = repos.get(canonicalize_model_id(model_id), {}).get("main_weight_hashes", {})
+    if "model.safetensors" in w_map:
+        return str(w_map["model.safetensors"])
+    st_items = [(k, v) for k, v in sorted(w_map.items()) if k.endswith(".safetensors")]
+    if st_items:
+        return "+".join(f"{k}:{v}" for k, v in st_items)
+    if w_map:
+        return "+".join(f"{k}:{v}" for k, v in sorted(w_map.items()))
+    return ""
 
 
 @dataclass(frozen=True)
 class ModelSpec:
-    """Verified metadata and evaluation limits for a released open-weight model."""
+    """Verified metadata, pinned SHA, and evaluation limits for a released open-weight model."""
 
     model_id: str
     short_name: str
@@ -53,6 +117,8 @@ class ModelSpec:
     training_context_length: int
     training_context_source: str
     eval_max_length: int
+    commit_sha: str = ""
+    weight_sha256: str = ""
     rope_recipe_source: str = ""
     role: str = "replication"
 
@@ -65,13 +131,16 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         main_first_token="TEXT",
         first_token_source=(
             "inferred from tokenizer default (BOS added: no; [12092, 1533]); "
-            "opened HF README.md and EleutherAI/pythia config do not document chunk-start BOS packing"
+            "opened HF README.md and EleutherAI/pythia README note documents are concatenated with EOD and do not start chunks with BOS"
         ),
         training_context_length=2048,
         training_context_source=(
-            "opened EleutherAI/pythia/models/160M/pythia-160m.yml: '\"seq-length\": 2048'"
+            "opened EleutherAI/pythia/models/160M/pythia-160m.yml: '\"seq-length\": 2048' and "
+            "EleutherAI/pythia README: 'All models were trained for the equivalent of 143000 steps at a batch size of 2,097,152 tokens'"
         ),
         eval_max_length=2048,
+        commit_sha=resolve_pinned_revision("EleutherAI/pythia-160m", "main"),
+        weight_sha256=_pinned_weight_sha256("EleutherAI/pythia-160m"),
         role="main",
     ),
     "EleutherAI/pythia-70m": ModelSpec(
@@ -81,14 +150,16 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         main_first_token="TEXT",
         first_token_source=(
             "inferred from tokenizer default (BOS added: no; [12092, 1533]); "
-            "opened HF README.md does not document chunk-start BOS packing"
+            "opened EleutherAI/pythia README does not document chunk-start BOS packing"
         ),
         training_context_length=2048,
         training_context_source=(
-            "inferred from Pythia suite recipe (opened EleutherAI/pythia/models/160M/pythia-160m.yml "
-            "'\"seq-length\": 2048'; uniform across Pythia suite)"
+            "opened https://raw.githubusercontent.com/EleutherAI/pythia/main/models/70M/pythia-70m.yml: '\"seq-length\": 2048' "
+            "and EleutherAI/pythia README: 'All models were trained for the equivalent of 143000 steps at a batch size of 2,097,152 tokens'"
         ),
         eval_max_length=2048,
+        commit_sha=resolve_pinned_revision("EleutherAI/pythia-70m", "main"),
+        weight_sha256=_pinned_weight_sha256("EleutherAI/pythia-70m"),
         role="size_replication",
     ),
     "EleutherAI/pythia-410m": ModelSpec(
@@ -98,14 +169,16 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         main_first_token="TEXT",
         first_token_source=(
             "inferred from tokenizer default (BOS added: no; [12092, 1533]); "
-            "opened HF README.md does not document chunk-start BOS packing"
+            "opened EleutherAI/pythia README does not document chunk-start BOS packing"
         ),
         training_context_length=2048,
         training_context_source=(
-            "inferred from Pythia suite recipe (opened EleutherAI/pythia/models/160M/pythia-160m.yml "
-            "'\"seq-length\": 2048'; uniform across Pythia suite)"
+            "opened https://raw.githubusercontent.com/EleutherAI/pythia/main/models/410M/pythia-410m.yml: '\"seq-length\": 2048' "
+            "and EleutherAI/pythia README: 'All models were trained for the equivalent of 143000 steps at a batch size of 2,097,152 tokens'"
         ),
         eval_max_length=2048,
+        commit_sha=resolve_pinned_revision("EleutherAI/pythia-410m", "main"),
+        weight_sha256=_pinned_weight_sha256("EleutherAI/pythia-410m"),
         role="size_replication",
     ),
     "EleutherAI/pythia-160m-seed1": ModelSpec(
@@ -119,10 +192,12 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         ),
         training_context_length=2048,
         training_context_source=(
-            "opened EleutherAI/pythia/models/160M/pythia-160m.yml: '\"seq-length\": 2048' "
-            "(seed1 replication of pythia-160m)"
+            "opened EleutherAI/pythia/models/160M/pythia-160m.yml: '\"seq-length\": 2048' and "
+            "EleutherAI/pythia README seed1 replication of pythia-160m"
         ),
         eval_max_length=2048,
+        commit_sha=resolve_pinned_revision("EleutherAI/pythia-160m-seed1", "main"),
+        weight_sha256=_pinned_weight_sha256("EleutherAI/pythia-160m-seed1"),
         role="seed_replication",
     ),
     "EleutherAI/pythia-160m-seed2": ModelSpec(
@@ -136,10 +211,12 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         ),
         training_context_length=2048,
         training_context_source=(
-            "opened EleutherAI/pythia/models/160M/pythia-160m.yml: '\"seq-length\": 2048' "
-            "(seed2 replication of pythia-160m)"
+            "opened EleutherAI/pythia/models/160M/pythia-160m.yml: '\"seq-length\": 2048' and "
+            "EleutherAI/pythia README seed2 replication of pythia-160m"
         ),
         eval_max_length=2048,
+        commit_sha=resolve_pinned_revision("EleutherAI/pythia-160m-seed2", "main"),
+        weight_sha256=_pinned_weight_sha256("EleutherAI/pythia-160m-seed2"),
         role="seed_replication",
     ),
     "HuggingFaceTB/SmolLM2-135M": ModelSpec(
@@ -149,36 +226,22 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         main_first_token="TEXT",
         first_token_source=(
             "inferred from tokenizer default (BOS added: no; [19556, 905]); "
-            "opened HF README.md and SmolLM2 paper (arXiv:2502.02737v1) do not state chunk-start BOS packing"
+            "opened HF README.md and SmolLM2 paper arXiv:2502.02737v1 do not state chunk-start BOS packing"
         ),
         training_context_length=2048,
         training_context_source=(
-            "opened SmolLM2 paper arXiv:2502.02737v1 §3.1 (base pretraining sequence length 2048) & §6 "
-            "(SmolLM2-135M single-stage 2T training); kept for G0 and main manifest (capped at 2048; "
-            "use HuggingFaceTB/SmolLM2-135M-8k for >2048 long-context runs; note HF Hub currently "
-            "aliases both repo IDs to commit 93efa2f097d5)"
+            "opened SmolLM2 paper arXiv:2502.02737v1 §3.1 ('with a sequence length of 2048') and opened "
+            "huggingface/smollm text/pretraining/smollm2/config_smollm2_135M.yaml ('sequence_length: 2048'). "
+            "Additional evidence on released checkpoint: HF card table header reads 'SmolLM2-135M-8k' and "
+            "initial commit d6a5589c23 config.json _name_or_path is '.../135M-lc-100k-12B/hf_toni'; "
+            "HfApi.model_info confirms 'HuggingFaceTB/SmolLM2-135M-8k' is an alias of 'HuggingFaceTB/SmolLM2-135M' "
+            "(commit 93efa2f097d5, model.safetensors sha256 80521b40...55da1). However, no prose sentence in "
+            "the paper or card states an 8192 training length for 135M, so this single entry stays capped at 2048."
         ),
         eval_max_length=2048,
-        role="recipe_replication",
-    ),
-    "HuggingFaceTB/SmolLM2-135M-8k": ModelSpec(
-        model_id="HuggingFaceTB/SmolLM2-135M-8k",
-        short_name="smollm2-135m-8k",
-        family="llama",
-        main_first_token="TEXT",
-        first_token_source=(
-            "inferred from tokenizer default (BOS added: no; [19556, 905]); "
-            "opened HF README.md and SmolLM2 paper (arXiv:2502.02737v1) do not state chunk-start BOS packing"
-        ),
-        training_context_length=8192,
-        training_context_source=(
-            "opened HF README.md evaluation table ('SmolLM2-135M-8k'), opened SmolLM2 paper "
-            "arXiv:2502.02737v1 §4.6 (2k->8k context extension), and opened HF initial commit "
-            "d6a5589c23 _name_or_path '135M-lc-100k-12B' (note HF Hub currently resolves "
-            "HuggingFaceTB/SmolLM2-135M-8k to commit 93efa2f097d5)"
-        ),
-        eval_max_length=8192,
-        role="long_context_replication",
+        commit_sha=resolve_pinned_revision("HuggingFaceTB/SmolLM2-135M", "main"),
+        weight_sha256=_pinned_weight_sha256("HuggingFaceTB/SmolLM2-135M"),
+        role="g0_and_tier_b_replication",
     ),
     "marin-community/delphi-2e19-157Mparams-25.8Btokens": ModelSpec(
         model_id="marin-community/delphi-2e19-157Mparams-25.8Btokens",
@@ -192,13 +255,15 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         training_context_length=4096,
         training_context_source="opened HF README.md ## Training table: 'Sequence length | 4096'",
         eval_max_length=2048,
+        commit_sha=resolve_pinned_revision("marin-community/delphi-2e19-157Mparams-25.8Btokens", "main"),
+        weight_sha256=_pinned_weight_sha256("marin-community/delphi-2e19-157Mparams-25.8Btokens"),
         rope_recipe_source=(
             "opened HF README.md ## Model details table: 'RoPE (θ = 500000, Llama 3-style scaling)'"
         ),
         role="capped_temperature_contrast_conditional",
     ),
-    "gpt2": ModelSpec(
-        model_id="gpt2",
+    "openai-community/gpt2": ModelSpec(
+        model_id="openai-community/gpt2",
         short_name="gpt2",
         family="gpt2",
         main_first_token="TEXT",
@@ -211,6 +276,8 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "opened HF README.md: 'The inputs are sequences of 1024 consecutive tokens.'"
         ),
         eval_max_length=1024,
+        commit_sha=resolve_pinned_revision("openai-community/gpt2", "main"),
+        weight_sha256=_pinned_weight_sha256("openai-community/gpt2"),
         role="anchor",
     ),
     "allenai/OLMo-2-0425-1B": ModelSpec(
@@ -220,9 +287,10 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         main_first_token="TEXT",
         first_token_source=(
             "tokenizer default adds no BOS ('Hello world' -> [9906, 1917]); opened official config "
-            "allenai/OLMo/configs/official-0425/OLMo2-1B-stage2-seed42.yaml specifies eos_token_id=100257 "
+            "allenai/OLMo/configs/official-0425/OLMo2-1B-stage2-seed42.yaml sets 'eos_token_id: 100257' "
             "with no bos_token_id, and opened allenai/olmo-cookbook/docs/how-to-tokenize.md appends "
-            "document-end EOS without chunk-start BOS -> main condition is TEXT under the first-token default rule"
+            "document-end EOS without chunk-start BOS -> main condition if included in E2-E4 is TEXT "
+            "(Phase 0 8-doc inclusion bracket runs identically under BOS per v6 with TEXT logged alongside)"
         ),
         training_context_length=4096,
         training_context_source=(
@@ -230,22 +298,27 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "allenai/OLMo/configs/official-0425/OLMo2-1B-stage2-seed42.yaml: 'max_sequence_length: 4096'"
         ),
         eval_max_length=512,
-        role="phase0_diagnostic_only",
+        commit_sha=resolve_pinned_revision("allenai/OLMo-2-0425-1B", "main"),
+        weight_sha256=_pinned_weight_sha256("allenai/OLMo-2-0425-1B"),
+        role="phase0_diagnostic_only_bos_bracket",
     ),
 }
 
 
 def validate_eval_context_length(model_id: str, seq_len: int) -> None:
-    """Enforce that no model is evaluated beyond its documented training context length."""
-    if model_id not in MODEL_SPECS:
-        return
-    spec = MODEL_SPECS[model_id]
-    if int(seq_len) > int(spec.training_context_length):
+    """Enforce that known models never exceed training_context_length or eval_max_length (P12)."""
+    spec = get_model_spec(model_id)
+    req = int(seq_len)
+    if req > int(spec.training_context_length):
         raise ValueError(
-            f"Requested evaluation length {seq_len} exceeds documented training_context_length="
-            f"{spec.training_context_length} for '{model_id}' "
-            f"(source: {spec.training_context_source}). Only evaluate a model at long context "
-            f"if its documented training length reaches it."
+            f"Requested evaluation length {req} exceeds documented training_context_length="
+            f"{spec.training_context_length} for '{spec.model_id}' "
+            f"(source: {spec.training_context_source})."
+        )
+    if req > int(spec.eval_max_length):
+        raise ValueError(
+            f"Requested evaluation length {req} exceeds eval_max_length={spec.eval_max_length} "
+            f"for '{spec.model_id}'."
         )
 
 PYTHIA_E3_MAIN_STEPS: tuple[int, ...] = (
@@ -336,12 +409,13 @@ class PreparedInputs:
 
 
 def get_model_spec(model_id: str) -> ModelSpec:
-    """Return ModelSpec for a known model_id, raising KeyError if unregistered."""
-    if model_id not in MODEL_SPECS:
+    """Return ModelSpec for a known model_id (resolving aliases like gpt2), raising KeyError if unregistered."""
+    canon = canonicalize_model_id(model_id)
+    if canon not in MODEL_SPECS:
         raise KeyError(
             f"Model '{model_id}' not registered in MODEL_SPECS. Known: {sorted(MODEL_SPECS.keys())}"
         )
-    return MODEL_SPECS[model_id]
+    return MODEL_SPECS[canon]
 
 
 def resolve_bos_token_id(tokenizer: Any) -> int:
@@ -390,7 +464,8 @@ def filter_documents_cross_tokenizer(
         if len(natural_docs) >= n_nat_target and len(code_docs) >= n_code:
             break
         text = str(rec.get("text", ""))
-        if len(text) < min_tokens:  # fast lower-bound character pre-filter (<= 1 tok/char)
+        text_bytes = text.encode("utf-8")
+        if len(text_bytes) < min_tokens:  # P2: safe lower bound for byte-level BPE (>= 1 byte/token)
             continue
         meta = rec.get("meta") or {}
         pile_set = str(meta.get("pile_set_name", rec.get("pile_set_name", "unknown")))
@@ -414,7 +489,7 @@ def filter_documents_cross_tokenizer(
         entry = {
             "source_line": int(rec["source_line"]),
             "pile_set_name": pile_set,
-            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
+            "sha256": hashlib.sha256(text_bytes).hexdigest(),
             "token_lengths": tok_lens,
             "text": text,
         }
@@ -480,15 +555,17 @@ def build_or_load_pile_manifest(
     out_dir = Path(manifest_dir)
     manifest_path = out_dir / "pile_test_manifest.jsonl"
     meta_path = out_dir / "pile_test_manifest_meta.json"
+    norm_toks = tuple(canonicalize_model_id(t) for t in tokenizer_ids)
 
     if not force_rebuild and manifest_path.exists() and meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta_toks = tuple(canonicalize_model_id(t) for t in meta.get("tokenizer_ids", ()))
         if (
             meta.get("n_natural_main") == n_natural_main
             and meta.get("n_natural_held_out") == n_natural_held_out
             and meta.get("n_code") == n_code
             and meta.get("min_tokens") == min_tokens
-            and tuple(meta.get("tokenizer_ids", ())) == tuple(tokenizer_ids)
+            and meta_toks == norm_toks
         ):
             docs = [
                 json.loads(line)
@@ -499,7 +576,13 @@ def build_or_load_pile_manifest(
 
     from transformers import AutoTokenizer
 
-    tokenizers = {tid: AutoTokenizer.from_pretrained(tid) for tid in tokenizer_ids}
+    tokenizers = {
+        tid: AutoTokenizer.from_pretrained(
+            canonicalize_model_id(tid),
+            revision=resolve_pinned_revision(tid, "main"),
+        )
+        for tid in tokenizer_ids
+    }
     docs = filter_documents_cross_tokenizer(
         records=_stream_pile_test_jsonl_zst(),
         tokenizers=tokenizers,

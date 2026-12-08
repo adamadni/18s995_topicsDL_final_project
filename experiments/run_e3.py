@@ -28,7 +28,7 @@ if str(REPO_ROOT / "experiments") not in sys.path:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run Neon Build Spec E3 (tests H2 & D1).")
+    parser = argparse.ArgumentParser(description="Run Aligned v6 E3 (tests H2 & D1).")
     parser.add_argument("--tier", choices=("smoke", "pilot", "full"), default="full")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--batch-size", type=int, default=1)
@@ -39,116 +39,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--prune-cache", action="store_true", help="Evict HF checkpoint files after probing.")
     parser.add_argument("--manifest-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/e3"))
+    parser.add_argument("--gates-path", type=Path, default=Path("results/phase0/gates.json"))
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding S1/S2/S3/H2/D1 thresholds.")
+    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding head_display/H2/H3/D1/D4 thresholds.")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--offline-smoke", action="store_true")
     return parser.parse_args(argv)
-
-
-def _compute_d1_lags(
-    steps: list[int],
-    sink_traj: Any,  # (n_steps, n_heads_total)
-    rho_v_traj: Any,  # (n_steps, n_heads_total)
-    v_thresh: float = 0.7,
-    s_thresh: float = 0.3,
-    falsifier_max_violator_frac: float = 0.25,
-    sign_test_alpha: float = 0.05,
-    non_sink_max_v_drop_frac: float = 0.5,
-) -> dict[str, Any]:
-    """Compute D1 order-of-events lags (t_S - t_V), half-change lags, sign test, and A4 non-sink group."""
-    import numpy as np
-
-    from sdpa_dynamics.stats import exact_sign_test
-
-    n_steps, n_heads = sink_traj.shape
-    final_sink = sink_traj[-1]
-    sink_heads = [h for h in range(n_heads) if float(final_sink[h]) > s_thresh]
-    non_sink_heads = [h for h in range(n_heads) if float(final_sink[h]) <= s_thresh]
-
-    lags: list[float] = []
-    half_change_lags: list[float] = []
-    n_falsifier_violators = 0
-    n_multi_crossing = 0
-    per_head_records: list[dict[str, Any]] = []
-
-    for h in sink_heads:
-        s_curve = sink_traj[:, h]
-        v_curve = rho_v_traj[:, h]
-        s_crossings = [idx for idx in range(n_steps) if float(s_curve[idx]) > s_thresh]
-        v_crossings = [idx for idx in range(n_steps) if float(v_curve[idx]) < v_thresh]
-        # Count transitions into/out of sink state (> s_thresh)
-        above = s_curve > s_thresh
-        transitions = int(np.sum(above[1:] != above[:-1]))
-        if transitions > 1:
-            n_multi_crossing += 1
-
-        t_s = steps[s_crossings[0]] if s_crossings else None
-        t_v = steps[v_crossings[0]] if v_crossings else None
-        # Falsifier check: at first crossing of sink > s_thresh, is rho_V still >= v_thresh?
-        if s_crossings and float(v_curve[s_crossings[0]]) >= v_thresh:
-            n_falsifier_violators += 1
-
-        lag = float(t_s - t_v) if (t_s is not None and t_v is not None) else None
-        if lag is not None:
-            lags.append(lag)
-
-        # Threshold-free half-change step
-        s_mid = 0.5 * (float(s_curve[0]) + float(s_curve[-1]))
-        v_mid = 0.5 * (float(v_curve[0]) + float(v_curve[-1]))
-        s_half_idx = next((idx for idx in range(n_steps) if float(s_curve[idx]) >= s_mid), n_steps - 1)
-        v_half_idx = next((idx for idx in range(n_steps) if float(v_curve[idx]) <= v_mid), n_steps - 1)
-        hc_lag = float(steps[s_half_idx] - steps[v_half_idx])
-        half_change_lags.append(hc_lag)
-
-        per_head_records.append(
-            {
-                "head_flat": int(h),
-                "t_V": t_v,
-                "t_S": t_s,
-                "lag": lag,
-                "half_change_lag": hc_lag,
-                "rho_V_at_t_S": float(v_curve[s_crossings[0]]) if s_crossings else None,
-                "multi_crossing": bool(transitions > 1),
-            }
-        )
-
-    # A4: non-sink head comparison group (share whose rho_V drops below v_thresh)
-    non_sink_v_drops = sum(1 for h in non_sink_heads if np.any(rho_v_traj[:, h] < v_thresh))
-    frac_non_sink_v_drop = float(non_sink_v_drops / max(1, len(non_sink_heads)))
-    frac_violators = float(n_falsifier_violators / max(1, len(sink_heads)))
-
-    st_lag = exact_sign_test(lags)
-    st_hc = exact_sign_test(half_change_lags)
-    d1_falsified = bool(len(sink_heads) > 0 and frac_violators > float(falsifier_max_violator_frac))
-    d1_supported = bool(
-        (not d1_falsified)
-        and st_lag["frac_positive_non_tied"] is not None
-        and float(st_lag["frac_positive_non_tied"]) > 0.5
-        and float(st_lag["p_value"]) < float(sign_test_alpha)
-        and frac_non_sink_v_drop < float(non_sink_max_v_drop_frac)
-    )
-    return {
-        "v_thresh": float(v_thresh),
-        "s_thresh": float(s_thresh),
-        "falsifier_max_violator_frac": float(falsifier_max_violator_frac),
-        "sign_test_alpha": float(sign_test_alpha),
-        "non_sink_max_v_drop_frac": float(non_sink_max_v_drop_frac),
-        "n_sink_heads": len(sink_heads),
-        "n_non_sink_heads": len(non_sink_heads),
-        "n_multi_crossing_heads": int(n_multi_crossing),
-        "n_falsifier_violators": int(n_falsifier_violators),
-        "frac_falsifier_violators": frac_violators,
-        "d1_falsified_gt_25pct": d1_falsified,
-        "d1_falsified": d1_falsified,
-        "d1_supported": d1_supported,
-        "median_lag_steps": float(np.median(lags)) if lags else None,
-        "sign_test_lag": st_lag,
-        "median_half_change_lag_steps": float(np.median(half_change_lags)) if half_change_lags else None,
-        "sign_test_half_change_lag": st_hc,
-        "non_sink_frac_v_below_thresh": frac_non_sink_v_drop,
-        "per_head": per_head_records,
-    }
 
 
 def _prune_hf_snapshot(model_id: str, revision: str) -> None:
@@ -174,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     import torch
 
     from _v2_common import (
+        assert_phase0_gates_passed,
         build_offline_smoke_model_and_tokenizer,
         get_git_commit,
         make_offline_smoke_docs,
@@ -189,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         build_full_length_inputs,
         build_left_truncation_inputs,
         build_or_load_pile_manifest,
+        resolve_pinned_revision,
         select_split_docs,
         validate_eval_context_length,
     )
@@ -202,9 +100,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     from sdpa_dynamics.stats import (
         censored_median,
-        check_h2_bimodality,
+        evaluate_d1_lags,
         load_decision_rules,
         ols_slope_with_bootstrap,
+    )
+
+    gate_data = assert_phase0_gates_passed(
+        args.tier, args.gates_path, offline_smoke=args.offline_smoke
     )
 
     tier = TIER_CONFIGS[args.tier]
@@ -263,8 +165,10 @@ def main(argv: list[str] | None = None) -> int:
             for step in static_steps:
                 rev = f"step{step}"
                 if args.offline_smoke:
+                    commit_sha = "offline-smoke"
                     model, tok = build_offline_smoke_model_and_tokenizer(model_id, seed=args.seed + step)
                 else:
+                    commit_sha = resolve_pinned_revision(model_id, rev)
                     model, tok = load_hf_model_fp32(model_id, revision=rev, attn_implementation="eager")
 
                 harness = HFProbeHarness(model, device=dev)
@@ -315,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
                         last_flg = fit["flags_per_bin"][last_bin] if len(rc) > 0 else "censored_high"
                         if last_flg == "dropped_min_rows":
                             last_flg = "censored_high"
-                        if pos_sh <= float(rules.s1.positional_offset_share_threshold):
+                        if pos_sh <= float(rules.head_display.positional_offset_share_threshold):
                             ln_chalf_nonpos.append(last_val)
                             flags_nonpos.append(last_flg)
                         table_rows.append(
@@ -323,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "model_id": model_id, "step": step, "condition": cond,
                                 "layer": l_i, "head": h_i, "sink_mass": s_m, "ov_value_ratio": rv_m,
                                 "logit_spread": sp_m, "qk_spectral_product": float(qk_spec[l_i, h_i]),
-                                "is_positional": bool(pos_sh > float(rules.s1.positional_offset_share_threshold)),
+                                "is_positional": bool(pos_sh > float(rules.head_display.positional_offset_share_threshold)),
                                 "last_bin_ln_c_half": last_val, "last_bin_flag": last_flg,
                                 "gamma_05": fit["gamma"],
                             }
@@ -331,16 +235,24 @@ def main(argv: list[str] | None = None) -> int:
 
                 cmed = censored_median(ln_chalf_nonpos, flags_nonpos)
                 uncensored_ln_c = [float(v) for v, fl in zip(ln_chalf_nonpos, flags_nonpos) if fl == "ok" and v is not None]
-                bimod = check_h2_bimodality(uncensored_ln_c, cfg=rules.h2_bimodality)
+                uc_arr = np.asarray(uncensored_ln_c, dtype=np.float64)
+                uc_summary = {
+                    "n_uncensored": int(uc_arr.size),
+                    "n_below_zero": int(np.sum(uc_arr < 0.0)) if uc_arr.size else 0,
+                    "n_above_zero": int(np.sum(uc_arr > 0.0)) if uc_arr.size else 0,
+                    "median": float(np.median(uc_arr)) if uc_arr.size else None,
+                    "iqr": float(np.percentile(uc_arr, 75) - np.percentile(uc_arr, 25)) if uc_arr.size else None,
+                }
                 sink_list.append(sinks_flat)
                 rho_v_list.append(rhov_flat)
                 step_records.append(
                     {
                         "step": int(step),
                         "revision": rev,
+                        "commit_sha": commit_sha,
                         "probe_loss_mean": float(out["probe_loss_mean"]),
                         "median_ln_c_half_nonpos": cmed,
-                        "h2_bimodality": bimod,
+                        "uncensored_ln_c_half_summary": uc_summary,
                         "mean_sink_mass": float(sinks_flat.mean()),
                         "median_ov_value_ratio": float(np.median(rhov_flat)),
                         "mean_logit_spread": float(np.mean([l["logit_spread"].mean() for l in out["attn_stats"]])),
@@ -387,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
 
             sink_arr = np.stack(sink_list, axis=0)
             rhov_arr = np.stack(rho_v_list, axis=0)
-            d1_main = _compute_d1_lags(
+            d1_main = evaluate_d1_lags(
                 static_steps,
                 sink_arr,
                 rhov_arr,
@@ -395,10 +307,10 @@ def main(argv: list[str] | None = None) -> int:
                 s_thresh=rules.d1.s_thresh,
                 falsifier_max_violator_frac=rules.d1.falsifier_max_violator_frac,
                 sign_test_alpha=rules.d1.sign_test_alpha,
-                non_sink_max_v_drop_frac=rules.d1.non_sink_max_v_drop_frac,
+                non_sink_relative_share_limit=rules.d1.non_sink_relative_share_limit,
             )
             d1_a5 = {
-                f"v{vt}_s{st}": _compute_d1_lags(
+                f"v{vt}_s{st}": evaluate_d1_lags(
                     static_steps,
                     sink_arr,
                     rhov_arr,
@@ -406,24 +318,23 @@ def main(argv: list[str] | None = None) -> int:
                     s_thresh=st,
                     falsifier_max_violator_frac=rules.d1.falsifier_max_violator_frac,
                     sign_test_alpha=rules.d1.sign_test_alpha,
-                    non_sink_max_v_drop_frac=rules.d1.non_sink_max_v_drop_frac,
+                    non_sink_relative_share_limit=rules.d1.non_sink_relative_share_limit,
                 )
                 for vt in rules.d1.sensitivity_v_thresh
                 for st in rules.d1.sensitivity_s_thresh
             }
 
-            # H2 evaluation: step 1000 vs final checkpoint (configurable H2-bimodality & factor window)
+            # H2 evaluation: step 1000 vs final checkpoint (aligned v6)
             rec_1k = next((r for r in step_records if r["step"] == 1000), None)
             rec_end = step_records[-1]
             m_1k = rec_1k["median_ln_c_half_nonpos"]["median"] if rec_1k else None
             m_end = rec_end["median_ln_c_half_nonpos"]["median"]
             moved_toward_0 = (abs(m_end) < abs(m_1k)) if (m_1k is not None and m_end is not None) else None
             within_factor = (
-                abs(m_end) <= math.log(float(rules.h2_bimodality.final_factor_of_c1))
+                abs(m_end) <= math.log(float(rules.h2.final_factor_of_c1))
                 if (m_end is not None)
                 else None
             )
-            final_bimod = rec_end["h2_bimodality"]
 
             cond_trajs[cond] = {
                 "steps": static_steps,
@@ -434,10 +345,15 @@ def main(argv: list[str] | None = None) -> int:
                     "final_median_ln_c_half": m_end,
                     "moved_toward_zero": moved_toward_0,
                     "final_within_factor_of_2": within_factor,
-                    "final_factor_threshold": float(rules.h2_bimodality.final_factor_of_c1),
-                    "final_bimodality": final_bimod,
-                    "whole_model_applicable": bool(not final_bimod["is_bimodal"]),
-                    "supported": bool((not final_bimod["is_bimodal"]) and moved_toward_0 and within_factor),
+                    "final_factor_threshold": float(rules.h2.final_factor_of_c1),
+                    "step1000_defined": bool(m_1k is not None),
+                    "final_defined": bool(m_end is not None),
+                    "supported": bool(moved_toward_0 and within_factor),
+                    "note": (
+                        "Aligned v6 H2: holds if censored-aware median moves toward 0 (step 1000 -> final) "
+                        "across all 3 sizes and ends within 2x of c=1; if heads split into two groups, "
+                        "report each group separately (not a falsification)."
+                    ),
                 },
                 "d1_primary": d1_main,
                 "d1_a5_sensitivity": d1_a5,
@@ -448,6 +364,7 @@ def main(argv: list[str] | None = None) -> int:
             "experiment": "E3",
             "model_id": model_id,
             "tier": args.tier,
+            "phase0_gates_checked": gate_data is not None,
             "n_docs": tier.n_main,
             "eval_length": eval_len,
             "include_seeds": bool(include_seeds),

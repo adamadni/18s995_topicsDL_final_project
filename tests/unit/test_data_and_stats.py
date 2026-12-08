@@ -32,7 +32,7 @@ def test_model_specs_and_pilot_heldout_32() -> None:
         "EleutherAI/pythia-160m",
         "HuggingFaceTB/SmolLM2-135M",
         "marin-community/delphi-2e19-157Mparams-25.8Btokens",
-        "gpt2",
+        "openai-community/gpt2",
         "allenai/OLMo-2-0425-1B",
     ):
         sp = MODEL_SPECS[mid]
@@ -142,9 +142,17 @@ def test_stats_bootstrap_censored_median_ols_and_sign_test() -> None:
     assert sp15["p_value"] < 0.01
 
 
-def test_model_specs_no_max_pos_embeddings_smollm2_8k_and_olmo2_text() -> None:
-    """PREREG_CHANGES PRC-02/03/04: no max_position_embeddings sourcing, separate SmolLM2-8k, OLMo-2 TEXT."""
-    from sdpa_dynamics.data import FILTER_TOKENIZER_IDS, validate_eval_context_length
+def test_model_specs_no_max_pos_embeddings_single_smollm2_shas_and_w6() -> None:
+    """P2/P3/P4/P12/W6 & PROJECT_SCOPE §2-3: 4 v6 tokenizers, single SmolLM2-135M, pinned 40-char SHAs, P12 guard."""
+    import re
+    from sdpa_dynamics.data import (
+        FILTER_TOKENIZER_IDS,
+        PYTHIA_E3_MAIN_STEPS,
+        PYTHIA_E3_REPLICATION_STEPS,
+        get_model_spec,
+        resolve_pinned_revision,
+        validate_eval_context_length,
+    )
 
     # Zero MODEL_SPECS entries may cite max_position_embeddings as training_context_source
     for mid, spec in MODEL_SPECS.items():
@@ -152,64 +160,127 @@ def test_model_specs_no_max_pos_embeddings_smollm2_8k_and_olmo2_text() -> None:
             f"{mid} must not source training_context_length from max_position_embeddings"
         )
         assert spec.eval_max_length <= spec.training_context_length
+        assert re.fullmatch(r"[0-9a-f]{40}", spec.commit_sha), f"{mid} missing 40-char commit_sha"
 
-    # SmolLM2-135M (2048) vs separate SmolLM2-135M-8k (8192)
-    assert "HuggingFaceTB/SmolLM2-135M" in FILTER_TOKENIZER_IDS
-    assert "HuggingFaceTB/SmolLM2-135M-8k" not in FILTER_TOKENIZER_IDS
+    # Exactly 4 v6 filter tokenizers (no OLMo-2, no SmolLM2-135M-8k)
+    assert len(FILTER_TOKENIZER_IDS) == 4
+    assert set(FILTER_TOKENIZER_IDS) == {
+        "EleutherAI/pythia-160m",
+        "HuggingFaceTB/SmolLM2-135M",
+        "marin-community/delphi-2e19-157Mparams-25.8Btokens",
+        "openai-community/gpt2",
+    }
+
+    # P4: Single SmolLM2-135M entry capped at 2048; alias resolves back to it
+    assert "HuggingFaceTB/SmolLM2-135M-8k" not in MODEL_SPECS
     assert MODEL_SPECS["HuggingFaceTB/SmolLM2-135M"].training_context_length == 2048
-    assert MODEL_SPECS["HuggingFaceTB/SmolLM2-135M-8k"].training_context_length == 8192
-    assert MODEL_SPECS["HuggingFaceTB/SmolLM2-135M-8k"].eval_max_length == 8192
+    assert MODEL_SPECS["HuggingFaceTB/SmolLM2-135M"].eval_max_length == 2048
+    assert get_model_spec("HuggingFaceTB/SmolLM2-135M-8k").model_id == "HuggingFaceTB/SmolLM2-135M"
+    assert get_model_spec("gpt2").model_id == "openai-community/gpt2"
 
-    # Long-context guard enforces documented training length
+    # Distinct weight hashes across every registered model (no duplicate model weights)
+    weights = [sp.weight_sha256 for sp in MODEL_SPECS.values() if sp.weight_sha256]
+    assert len(weights) == len(MODEL_SPECS)
+    assert len(set(weights)) == len(MODEL_SPECS)
+
+    # W6: Every Pythia size cites its own .yml file & README all-sizes statement
+    for mid, yml in (
+        ("EleutherAI/pythia-70m", "pythia-70m.yml"),
+        ("EleutherAI/pythia-160m", "pythia-160m.yml"),
+        ("EleutherAI/pythia-410m", "pythia-410m.yml"),
+    ):
+        src = MODEL_SPECS[mid].training_context_source
+        assert yml in src
+        assert "README" in src
+
+    # P12: Context guard enforces unknown model error + both training and eval caps
+    with pytest.raises(KeyError):
+        validate_eval_context_length("unknown/nonexistent-model", 512)
     validate_eval_context_length("HuggingFaceTB/SmolLM2-135M", 2048)
-    with pytest.raises(ValueError, match="training_context_length=2048"):
-        validate_eval_context_length("HuggingFaceTB/SmolLM2-135M", 4096)
-    validate_eval_context_length("HuggingFaceTB/SmolLM2-135M-8k", 4096)
-    validate_eval_context_length("HuggingFaceTB/SmolLM2-135M-8k", 8192)
-    with pytest.raises(ValueError, match="training_context_length=8192"):
-        validate_eval_context_length("HuggingFaceTB/SmolLM2-135M-8k", 16384)
+    with pytest.raises(ValueError):
+        validate_eval_context_length("HuggingFaceTB/SmolLM2-135M", 2049)
+    validate_eval_context_length("marin-community/delphi-2e19-157Mparams-25.8Btokens", 2048)
+    with pytest.raises(ValueError, match="eval_max_length=2048"):
+        validate_eval_context_length("marin-community/delphi-2e19-157Mparams-25.8Btokens", 2049)
 
-    # OLMo-2 main condition is TEXT with primary-source citations
+    # OLMo-2 Owner Call #1: E2-E4 main condition TEXT, Phase 0 inclusion condition BOS noted
     olmo2 = MODEL_SPECS["allenai/OLMo-2-0425-1B"]
     assert olmo2.main_first_token == "TEXT"
     assert olmo2.training_context_length == 4096
     assert "OLMo2-1B-stage2-seed42.yaml" in olmo2.first_token_source
 
+    # P3: All E3 checkpoints and forensic steps resolve to 40-char SHAs; unknown raises
+    assert len(PYTHIA_E3_MAIN_STEPS) == 21
+    assert len(PYTHIA_E3_REPLICATION_STEPS) == 10
+    for step in PYTHIA_E3_MAIN_STEPS:
+        sha = resolve_pinned_revision("EleutherAI/pythia-160m", f"step{step}")
+        assert re.fullmatch(r"[0-9a-f]{40}", sha)
+    for mid in ("EleutherAI/pythia-70m", "EleutherAI/pythia-410m", "EleutherAI/pythia-160m-seed1", "EleutherAI/pythia-160m-seed2"):
+        for step in PYTHIA_E3_REPLICATION_STEPS:
+            sha = resolve_pinned_revision(mid, f"step{step}")
+            assert re.fullmatch(r"[0-9a-f]{40}", sha)
+    for step in (0, 1000, 10000, 50000, 143000):
+        sha = resolve_pinned_revision("EleutherAI/pythia-70m", f"step{step}")
+        assert re.fullmatch(r"[0-9a-f]{40}", sha)
+    with pytest.raises(KeyError):
+        resolve_pinned_revision("EleutherAI/pythia-160m", "step9999999")
+    with pytest.raises(KeyError):
+        resolve_pinned_revision("unknown/model", "main")
 
-def test_configurable_decision_rules_override_verdicts(tmp_path) -> None:
-    """PREREG_CHANGES PRC-05: S1, S2, S3, H2-bimodality, and D1 rules are configurable via JSON."""
+
+def test_p2_multibyte_utf8_prefilter_not_falsely_rejected() -> None:
+    """P2: 60 multi-byte UTF-8 chars (120 bytes) with 120 byte-BPE tokens passes min_tokens=100."""
+    class _ByteTok:
+        def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+            return [3 + (b % 200) for b in text.encode("utf-8")]
+
+    records = [
+        {"source_line": 0, "text": "x" * 99, "meta": {"pile_set_name": "Pile-CC"}},     # 99 UTF-8 bytes -> pre-skipped
+        {"source_line": 1, "text": "é" * 60, "meta": {"pile_set_name": "Pile-CC"}},     # 60 chars, 120 UTF-8 bytes -> MUST pass!
+        {"source_line": 2, "text": "a" * 120, "meta": {"pile_set_name": "Wikipedia"}},  # held-out
+        {"source_line": 3, "text": "b" * 120, "meta": {"pile_set_name": "Github"}},     # code
+    ]
+    selected = filter_documents_cross_tokenizer(
+        records,
+        tokenizers={"ByteTok": _ByteTok()},
+        n_natural_main=1,
+        n_natural_held_out=1,
+        n_code=1,
+        min_tokens=100,
+    )
+    assert [d["source_line"] for d in selected] == [1, 2, 3]
+    assert len(selected[0]["sha256"]) == 64
+
+
+def test_aligned_v6_decision_rules_and_g4_d1_same_drop_control(tmp_path) -> None:
+    """PROJECT_SCOPE §5 & G4: clean HeadClassDisplay/H2/H3/D1/D4 config and D1 non-sink same-drop falsifier."""
     import json
-    import sys
-    from pathlib import Path
-
     from sdpa_dynamics.stats import (
         DecisionRuleConfig,
-        H2BimodalityRuleConfig,
-        check_h2_bimodality,
+        evaluate_d1_lags,
         load_decision_rules,
     )
 
-    # Default rules load cleanly
     defaults = load_decision_rules(None)
     assert isinstance(defaults, DecisionRuleConfig)
-    assert defaults.status == "configurable_pending_freeze"
-    assert defaults.s1.sink_mass_threshold == pytest.approx(0.3)
-    assert defaults.s2.d4_excess_falsified_max == pytest.approx(-0.15)
-    assert defaults.s3.weak_sink_threshold == pytest.approx(0.1)
-    assert defaults.h2_bimodality.sarle_bc_threshold == pytest.approx(5.0 / 9.0)
-    assert defaults.d1.v_thresh == pytest.approx(0.7)
-    assert defaults.d1.s_thresh == pytest.approx(0.3)
+    assert defaults.status == "v6_core_scope"
+    for removed_attr in ("s1", "s2", "s3", "h2_bimodality"):
+        assert not hasattr(defaults, removed_attr)
+    assert defaults.head_display.sink_mass_threshold == pytest.approx(0.3)
+    assert defaults.h2.final_factor_of_c1 == pytest.approx(2.0)
+    assert defaults.h3.weak_sink_threshold == pytest.approx(0.1)
+    assert defaults.d1.non_sink_relative_share_limit == pytest.approx(0.5)
+    assert defaults.d4.excess_falsified_ci_high_max == pytest.approx(-0.15)
 
-    # Custom JSON override updates all five sections
     cfg_path = tmp_path / "custom_rules.json"
     cfg_path.write_text(
         json.dumps(
             {
-                "s1": {"sink_mass_threshold": 0.4, "nop_value_ratio_threshold": 0.65},
-                "s2": {"d4_excess_falsified_max": -0.20, "secondary_sink_topk": 10},
-                "s3": {"weak_sink_threshold": 0.15, "route_dominance_ratio": 0.6},
-                "h2_bimodality": {"sarle_bc_threshold": 0.65, "min_mode_separation_ln_c": 1.5},
-                "d1": {"v_thresh": 0.60, "s_thresh": 0.25, "falsifier_max_violator_frac": 0.10},
+                "head_display": {"sink_mass_threshold": 0.4, "nop_value_ratio_threshold": 0.65},
+                "h2": {"final_factor_of_c1": 2.5},
+                "h3": {"weak_sink_threshold": 0.15},
+                "d1": {"v_thresh": 0.60, "s_thresh": 0.25, "non_sink_relative_share_limit": 0.4},
+                "d4": {"excess_falsified_ci_high_max": -0.20, "secondary_sink_topk": 10},
                 "status": "frozen_for_gpu",
             }
         ),
@@ -217,43 +288,49 @@ def test_configurable_decision_rules_override_verdicts(tmp_path) -> None:
     )
     loaded = load_decision_rules(cfg_path)
     assert loaded.status == "frozen_for_gpu"
-    assert loaded.s1.sink_mass_threshold == pytest.approx(0.4)
-    assert loaded.s1.nop_value_ratio_threshold == pytest.approx(0.65)
-    assert loaded.s2.d4_excess_falsified_max == pytest.approx(-0.20)
-    assert loaded.s2.secondary_sink_topk == 10
-    assert loaded.s3.weak_sink_threshold == pytest.approx(0.15)
-    assert loaded.s3.route_dominance_ratio == pytest.approx(0.6)
-    assert loaded.h2_bimodality.sarle_bc_threshold == pytest.approx(0.65)
-    assert loaded.h2_bimodality.min_mode_separation_ln_c == pytest.approx(1.5)
+    assert loaded.head_display.sink_mass_threshold == pytest.approx(0.4)
+    assert loaded.h2.final_factor_of_c1 == pytest.approx(2.5)
+    assert loaded.h3.weak_sink_threshold == pytest.approx(0.15)
     assert loaded.d1.v_thresh == pytest.approx(0.60)
-    assert loaded.d1.s_thresh == pytest.approx(0.25)
-
-    # H2 bimodality detection: unimodal vs clearly bimodal + configurable threshold sensitivity
-    rng = np.random.default_rng(7)
-    unimodal = rng.normal(0.0, 0.2, size=80)
-    bimodal = np.concatenate([rng.normal(-2.0, 0.15, size=40), rng.normal(2.0, 0.15, size=40)])
-    assert check_h2_bimodality(unimodal, defaults.h2_bimodality)["is_bimodal"] is False
-    assert check_h2_bimodality(bimodal, defaults.h2_bimodality)["is_bimodal"] is True
-    # Raising min_mode_separation_ln_c above actual peak separation flips bimodal -> False
-    strict_h2 = H2BimodalityRuleConfig(min_mode_separation_ln_c=10.0)
-    assert check_h2_bimodality(bimodal, strict_h2)["is_bimodal"] is False
-
-    # D1 configurable thresholds flip verdict dynamically
-    exp_dir = str(Path(__file__).resolve().parents[2] / "experiments")
-    if exp_dir not in sys.path:
-        sys.path.insert(0, exp_dir)
-    from run_e3 import _compute_d1_lags
+    assert loaded.d1.non_sink_relative_share_limit == pytest.approx(0.4)
+    assert loaded.d4.secondary_sink_topk == 10
 
     steps = [0, 100, 200, 300]
-    # 8 sink heads: rho_V drops to 0.65 at step 100, sink crosses 0.35 at step 200
-    sink_traj = np.tile(np.array([[0.05], [0.10], [0.35], [0.45]]), (1, 8))
-    rho_v_traj = np.tile(np.array([[1.00], [0.65], [0.62], [0.62]]), (1, 8))
-    # Under default (v_thresh=0.7, s_thresh=0.3): rho_V crossed at step 100 < step 200 -> supported
-    res_default = _compute_d1_lags(steps, sink_traj, rho_v_traj, v_thresh=0.7, s_thresh=0.3)
-    assert res_default["d1_supported"] is True
-    assert res_default["d1_falsified"] is False
-    # Under stricter v_thresh=0.55: rho_V never drops below 0.55 while sink crosses 0.3 -> falsified
-    res_strict = _compute_d1_lags(steps, sink_traj, rho_v_traj, v_thresh=0.55, s_thresh=0.3)
+    # 8 sink heads: rho_V drops to 0.65 at step 100, sink crosses 0.35 at step 200 (lag = +100)
+    # 8 non-sink heads stay at rho_V = 0.90 (no drop)
+    sink_traj = np.hstack([
+        np.tile(np.array([[0.05], [0.10], [0.35], [0.45]]), (1, 8)),
+        np.tile(np.array([[0.05], [0.05], [0.05], [0.05]]), (1, 8)),
+    ])
+    rho_v_clean = np.hstack([
+        np.tile(np.array([[1.00], [0.65], [0.62], [0.62]]), (1, 8)),
+        np.tile(np.array([[1.00], [0.95], [0.92], [0.90]]), (1, 8)),
+    ])
+    res_ok = evaluate_d1_lags(steps, sink_traj, rho_v_clean, v_thresh=0.7, s_thresh=0.3)
+    assert res_ok["d1_supported"] is True
+    assert res_ok["d1_falsified"] is False
+    assert res_ok["non_sink_same_drop"] is False
+
+    # Stricter v_thresh=0.55: rho_V never drops below 0.55 while sink crosses 0.3 -> falsified
+    res_strict = evaluate_d1_lags(steps, sink_traj, rho_v_clean, v_thresh=0.55, s_thresh=0.3)
     assert res_strict["d1_falsified"] is True
     assert res_strict["d1_supported"] is False
+
+    # G4 non-sink "same drop" control: 4/8 non-sink heads (50% >= 0.5 * 100% sink drop) end < 0.7 -> falsified
+    rho_v_same_drop = rho_v_clean.copy()
+    rho_v_same_drop[-1, 8:12] = 0.60
+    res_same = evaluate_d1_lags(steps, sink_traj, rho_v_same_drop, v_thresh=0.7, s_thresh=0.3)
+    assert res_same["frac_sink_final_v_drop"] == pytest.approx(1.0)
+    assert res_same["frac_non_sink_final_v_drop"] == pytest.approx(0.5)
+    assert res_same["non_sink_same_drop"] is True
+    assert res_same["d1_falsified"] is True
+    assert res_same["d1_supported"] is False
+
+    # 3/8 non-sink heads (37.5% < 50%) end < 0.7 -> does NOT trigger same-drop falsifier
+    rho_v_sub = rho_v_clean.copy()
+    rho_v_sub[-1, 8:11] = 0.60
+    res_sub = evaluate_d1_lags(steps, sink_traj, rho_v_sub, v_thresh=0.7, s_thresh=0.3)
+    assert res_sub["non_sink_same_drop"] is False
+    assert res_sub["d1_supported"] is True
+
 

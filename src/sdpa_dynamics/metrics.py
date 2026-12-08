@@ -87,6 +87,19 @@ def _safe_float(val: float | Tensor) -> float:
     return f
 
 
+def _exact_median_last_dim(x: Tensor) -> Tensor:
+    """Compute exact median along dim=-1 (averaging the two middle values for even counts)."""
+    n = int(x.shape[-1])
+    if n == 0:
+        return torch.zeros(x.shape[:-1], dtype=x.dtype, device=x.device)
+    if n == 1:
+        return x.squeeze(-1)
+    sorted_x, _ = torch.sort(x, dim=-1)
+    if n % 2 == 1:
+        return sorted_x[..., n // 2]
+    return 0.5 * (sorted_x[..., n // 2 - 1] + sorted_x[..., n // 2])
+
+
 def make_log_position_bins(
     seq_len: int,
     start: int = 16,
@@ -261,8 +274,9 @@ def compute_head_streaming_stats(
     positional offset share, G0 consistency counter) strictly use rows i >= start_row and
     content keys j = 1..i (never masked positions, never position 0).
     """
-    z = raw_logits.detach().to(device="cpu", dtype=torch.float32)
-    a = attn_weights.detach().to(device="cpu", dtype=torch.float32).clamp(min=0.0)
+    work_dtype = torch.float64 if raw_logits.dtype == torch.float64 else torch.float32
+    z = raw_logits.detach().to(device="cpu", dtype=work_dtype)
+    a = attn_weights.detach().to(device="cpu", dtype=work_dtype).clamp(min=0.0)
     if z.ndim != 4 or a.ndim != 4 or z.shape != a.shape:
         raise ValueError(
             f"raw_logits {tuple(z.shape)} and attn_weights {tuple(a.shape)} must be matching 4D tensors"
@@ -271,7 +285,7 @@ def compute_head_streaming_stats(
     if not torch.isfinite(z).all():
         raise ValueError("raw_logits must be pre-mask and finite (no -inf/NaN sentinels)")
 
-    effective_start = start_row if T > start_row else max(1, T - 1)
+    effective_start = min(int(start_row), int(T))
     n_rows = max(0, T - effective_start)
 
     # Accumulators per (B, H)
@@ -318,7 +332,7 @@ def compute_head_streaming_stats(
         spread_sum += sigma_i
 
         max_z = z_row.max(dim=-1).values
-        med_z = torch.median(z_row, dim=-1).values
+        med_z = _exact_median_last_dim(z_row)
         gap_i = max_z - med_z
         gap_sum += gap_i
 
@@ -383,7 +397,7 @@ def compute_head_streaming_stats(
     if compute_c_curve:
         bins = pos_bins if pos_bins is not None else make_log_position_bins(T, start=start_row, n_bins=12)
         n_bins = len(bins)
-        c_t = torch.as_tensor(c_grid, dtype=torch.float32)  # (K,)
+        c_t = torch.as_tensor(c_grid, dtype=work_dtype)  # (K,)
         K = int(c_t.numel())
 
         bin_h_sum = np.zeros((B, H, n_bins, K), dtype=np.float64)
@@ -412,7 +426,7 @@ def compute_head_streaming_stats(
 
             for i_val in rows:
                 i = int(i_val)
-                z_c = z[:, :, i, 1 : i + 1]  # (B, H, i) float32
+                z_c = z[:, :, i, 1 : i + 1]  # (B, H, i)
                 scaled = z_c.unsqueeze(-2) * c_t.view(1, 1, K, 1)  # (B, H, K, i)
                 log_p = F.log_softmax(scaled, dim=-1)
                 p = log_p.exp()
@@ -422,7 +436,7 @@ def compute_head_streaming_stats(
 
                 z_c64 = z_c.to(torch.float64)
                 acc_sp += z_c64.std(dim=-1, unbiased=False)
-                acc_gp += z_c64.max(dim=-1).values - torch.median(z_c64, dim=-1).values
+                acc_gp += z_c64.max(dim=-1).values - _exact_median_last_dim(z_c64)
 
                 if include_a4_no_self and acc_ns is not None and i > 2:
                     z_ns = z[:, :, i, 1:i]  # exclude self key j == i
@@ -672,18 +686,18 @@ def compute_finite_size_gamma_refs(
     gaussian_sigma: float = 2.0,
     fixed_gap: float = 3.0,
     n_samples: int = 512,
-    n_seeds: int = 5,
+    n_seeds: int = 20,
     base_seed: int = 42,
 ) -> dict[str, Any]:
     """Compute per-run finite-size gamma references via identical bin-averaging & interpolation.
 
-    Follows Audit v4 §3:
+    Follows aligned v6 scope (Owner Call #2):
     - Fixed-gap reference: evaluates closed-form entropy at each sampled row's actual ``i``
       on ``c_grid``, averages within each bin, and fits gamma via ``fit_c_half_and_gamma``.
-    - Gaussian reference: draws ``n_samples`` Monte Carlo rows per bin across ``n_seeds``
-      seeds using each bin's actual distribution of ``i``, evaluates ``h_i(c)`` on ``c_grid``,
-      averages within each bin, and fits gamma via ``fit_c_half_and_gamma``. Reports mean,
-      SD, min, max, and per-seed values.
+    - Gaussian reference: draws ``n_samples`` (>= 512) Monte Carlo rows per bin across
+      ``n_seeds`` (20) seeds using each bin's actual distribution of ``i``, evaluates ``h_i(c)``
+      on ``c_grid``, averages within each bin, and fits gamma via ``fit_c_half_and_gamma``.
+      Reports mean, SD, SE, min, max, and per-seed values.
     """
     bins_pos = [np.asarray(p, dtype=np.int64) for p in bin_sampled_positions if len(p) > 0]
     n_bins = len(bins_pos)
@@ -695,6 +709,7 @@ def compute_finite_size_gamma_refs(
             "fixed_gap_gamma": None,
             "gaussian_gamma_mean": None,
             "gaussian_gamma_sd": None,
+            "gaussian_gamma_se": None,
             "gaussian_gamma_min": None,
             "gaussian_gamma_max": None,
             "gaussian_gamma_per_seed": [],
@@ -712,7 +727,7 @@ def compute_finite_size_gamma_refs(
         fg_h_bins[b] = h_rows.mean(axis=0)
     fg_fit = fit_c_half_and_gamma(fg_h_bins, geom_i, fake_counts, c_grid=cg, level=level, min_rows=1)
 
-    # 2. 5-seed Monte Carlo i.i.d. Gaussian reference (drawn from each bin's actual i distribution)
+    # 2. n_seeds Monte Carlo i.i.d. Gaussian reference (drawn from each bin's actual i distribution)
     gauss_gammas: list[float] = []
     c_t = torch.as_tensor(cg, dtype=torch.float32)
 
@@ -743,6 +758,8 @@ def compute_finite_size_gamma_refs(
             gauss_gammas.append(float(g_fit["gamma"]))
 
     g_arr = np.asarray(gauss_gammas, dtype=np.float64)
+    g_sd = float(g_arr.std(ddof=1)) if g_arr.size > 1 else (0.0 if g_arr.size == 1 else None)
+    g_se = float(g_sd / math.sqrt(g_arr.size)) if (g_sd is not None and g_arr.size > 0) else None
     return {
         "defined": bool(fg_fit["defined"] and g_arr.size > 0),
         "reason": "ok" if (fg_fit["defined"] and g_arr.size > 0) else "fit_failed",
@@ -754,7 +771,8 @@ def compute_finite_size_gamma_refs(
         "fixed_gap_gamma": fg_fit["gamma"],
         "fixed_gap_c_half_per_bin": fg_fit["c_half_per_bin"],
         "gaussian_gamma_mean": float(g_arr.mean()) if g_arr.size > 0 else None,
-        "gaussian_gamma_sd": float(g_arr.std(ddof=1)) if g_arr.size > 1 else 0.0,
+        "gaussian_gamma_sd": g_sd,
+        "gaussian_gamma_se": g_se,
         "gaussian_gamma_min": float(g_arr.min()) if g_arr.size > 0 else None,
         "gaussian_gamma_max": float(g_arr.max()) if g_arr.size > 0 else None,
         "gaussian_gamma_per_seed": [float(v) for v in gauss_gammas],
@@ -788,7 +806,7 @@ def compute_ov_value_ratio(
     if ov_norms.shape[-1] <= 1:
         return torch.ones_like(o0_norm), o0_norm
 
-    med_content = torch.median(ov_norms[:, :, 1:], dim=-1).values  # (B, H)
+    med_content = _exact_median_last_dim(ov_norms[:, :, 1:])  # (B, H)
     both_zero = (med_content <= EPS) & (o0_norm <= EPS)
     rho_v = torch.where(both_zero, torch.zeros_like(o0_norm), o0_norm / (med_content + EPS))
     return rho_v, med_content
@@ -880,7 +898,7 @@ def compute_probe_clustering(
         h0_b = h0[b]
         h0_norm = torch.linalg.vector_norm(h0_b)
         probe_norms = torch.linalg.vector_norm(hb, dim=-1)
-        med_probe_norm = torch.median(probe_norms)
+        med_probe_norm = _exact_median_last_dim(probe_norms)
         if med_probe_norm <= EPS and h0_norm <= EPS:
             norm_ratio_p0.append(0.0)
         else:
@@ -1033,7 +1051,7 @@ def compute_attention_metrics(
                 if not torch.isfinite(row_vals).all():
                     continue
                 spread_acc += row_vals.std(dim=-1, unbiased=False)
-                gap_acc += row_vals.max(dim=-1).values - torch.median(row_vals, dim=-1).values
+                gap_acc += row_vals.max(dim=-1).values - _exact_median_last_dim(row_vals)
                 n_valid_rows += 1
             denom = float(max(1, n_valid_rows))
             result["logit_spread_allrows"] = _safe_float((spread_acc / denom).mean())

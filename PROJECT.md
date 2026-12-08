@@ -43,7 +43,7 @@ A rigorous MIT 18.S995 (Topics in Deep Learning) research project investigating 
 ├── src/
 │   └── sdpa_dynamics/
 │       ├── __init__.py
-│       ├── metrics.py                # Sink, NOP/Broadcast, beta_eff, residual clustering
+│       ├── metrics.py                # Sink, NOP/Broadcast, legacy pilot beta_eff (v2: logit_spread/logit_gap), residual clustering
 │       ├── theory_sim.py             # Causal & bidirectional SDPA particle simulator
 │       ├── models.py                 # Configurable tiny causal Transformer (norm/QK-norm/beta)
 │       ├── optimizers.py             # AdamW wrapper, SGD+mom, Muon, AdamH (Hyperball)
@@ -77,7 +77,7 @@ Every feature derived from `ORIGINAL_REQUEST.md` and Step 0 Survey (`explorer_su
 | F1 | Reproducible Python/uv environment | `.venv` with CPU PyTorch, `transformers>=4.51.0`, `scipy`, `matplotlib`, `pytest`, `pyproject.toml` | M1 | survey_1 |
 | F2 | Decoupled attention-sink & general-sink metrics | First-token sink $\text{Sink}_1$, causal-exposure normalized column mass $c_j$, general sink Herfindahl/Gini/top-$k$, secondary non-BOS sinks | M1 | ORIGINAL_REQUEST, survey_3 |
 | F3 | NOP vs. Broadcast sink disambiguator | Value-norm ratio $\rho_V = \|v_s\| / \text{median}\|v_j\|$ and effective update ratio $\|\alpha_{i,s} W_O v_s\| / \|\sum_{j \ne s} \alpha_{i,j} W_O v_j\|$ | M1 | survey_3 |
-| F4 | Effective inverse temperature ($\beta_{\text{eff}}$) & attention entropy | Logit std, max logit, attention entropy $H$, inverse participation ratio (IPR $Y_q$), Q/K norms | M1 | ORIGINAL_REQUEST, survey_2, survey_3 |
+| F4 | Effective inverse temperature (pilot-only legacy $\beta_{\text{eff}}$; v2 uses `logit_spread` / `logit_gap`) & attention entropy | Logit std (`beta_eff_std` in pilot, `logit_spread` in v2), max logit (`logit_gap` in v2), attention entropy $H$, inverse participation ratio (IPR $Y_q$), Q/K norms | M1 | ORIGINAL_REQUEST, survey_2, survey_3 |
 | F5 | Decoupled residual-clustering & outlier metrics | Raw $\text{eRank}(H)$ vs. non-BOS $\text{eRank}(H_{j>0})$, unit-sphere pairwise cosine similarity $\overline{\cos}(H_{j>0})$, BOS directional alignment $\overline{\cos}(h_j, h_0)$, BOS norm ratio, channel kurtosis, $W_O W_V$ spectral alignment | M1 | ORIGINAL_REQUEST, survey_2, survey_3 |
 | F6 | Causal & bidirectional SDPA dynamical-system simulator | Exact sphere/Euclidean ODE & discrete-depth simulator with configurable $\beta$, $V$, causal mask, norm placement, NOP-sink ($v_0=0$) mode | M1 | ORIGINAL_REQUEST, survey_2 |
 | F7 | Configurable tiny causal Transformer & optimizers | Pre-LN, Pre-RMSNorm, Post-RMSNorm, QK-Norm, explicit SDPA $\beta$, BOS toggle; **AdamW**, **SGD+momentum**, **Muon**, **AdamH** | M1 | ORIGINAL_REQUEST, survey_1, survey_3 |
@@ -112,7 +112,7 @@ Every feature derived from `ORIGINAL_REQUEST.md` and Step 0 Survey (`explorer_su
 All functions accept PyTorch `Tensor` (float32/float64, CPU) or NumPy arrays and return plain Python `dict[str, float]` or `Tensor` (JSON-serializable floats via `.item()`).
 - `compute_attention_metrics(attn_weights: Tensor, logits: Optional[Tensor] = None, sink_threshold: float = 0.3) -> dict[str, float]`
   - Input: `attn_weights` shape `(B, H, T, T)` (causal lower-triangular rows summing to 1); optional pre-softmax `logits` `(B, H, T, T)` (with `-inf` or masked upper triangle).
-  - Returns: `sink1_mean`, `sink1_frac_heads`, `general_sink_herfindahl`, `general_sink_top1_non_bos`, `general_sink_top3_mass`, `secondary_sink_max_non_bos`, `attn_entropy_mean`, `attn_entropy_non_bos`, `attn_ipr_mean`, and (when `logits` provided) `beta_eff_std`, `beta_eff_max_logit`.
+  - Returns: `sink1_mean`, `sink1_frac_heads`, `general_sink_herfindahl`, `general_sink_top1_non_bos`, `general_sink_top3_mass`, `secondary_sink_max_non_bos`, `attn_entropy_mean`, `attn_entropy_non_bos`, `attn_ipr_mean`, and (when `logits` provided) legacy pilot-only `beta_eff_std` / `beta_eff_max_logit` (v2 pipeline uses `logit_spread` / `logit_gap`).
 - `compute_value_transport_metrics(attn_weights: Tensor, values: Tensor, sink_idx: int = 0) -> dict[str, float]`
   - Input: `attn_weights` `(B, H, T, T)`, `values` `(B, H, T, d_v)`.
   - Returns: `rho_v_sink` ($\|v_{\text{sink}}\|_2 / \text{median}_j \|v_j\|_2$), `sink_update_ratio` ($\|\alpha_{i,s} v_s\|_2 / (\|\sum_{j\ne s}\alpha_{i,j} v_j\|_2 + \epsilon)$), `frac_nop_heads` (heads with `sink1 > 0.3` and `rho_v < 0.5`), `frac_broadcast_heads` (heads with `sink1 > 0.3` and `rho_v >= 0.5`).

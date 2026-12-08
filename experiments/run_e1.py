@@ -21,11 +21,12 @@ if str(REPO_ROOT / "experiments") not in sys.path:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run Neon Build Spec E1 discrete-layer causal sphere simulation."
+        description="Run Aligned v6 E1 discrete-layer causal sphere simulation."
     )
     parser.add_argument("--tier", choices=("smoke", "pilot", "full"), default="full")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output-dir", type=Path, default=Path("results/e1"))
+    parser.add_argument("--gates-path", type=Path, default=Path("results/phase0/gates.json"))
     parser.add_argument("--resume", action="store_true")
     return parser.parse_args(argv)
 
@@ -35,7 +36,13 @@ def main(argv: list[str] | None = None) -> int:
     import numpy as np
     import pandas as pd
 
-    from _v2_common import get_git_commit, utc_now_iso, write_json_atomic, write_table_parquet_and_csv
+    from _v2_common import (
+        assert_phase0_gates_passed,
+        get_git_commit,
+        utc_now_iso,
+        write_json_atomic,
+        write_table_parquet_and_csv,
+    )
     from sdpa_dynamics.metrics import (
         C_GRID_25,
         compute_finite_size_gamma_refs,
@@ -49,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
         measure_discrete_sphere_gamma,
         run_discrete_sphere_sim,
     )
+
+    gate_data = assert_phase0_gates_passed(args.tier, args.gates_path)
 
     out_dir: Path = args.output_dir
     out_json = out_dir / "e1_results.json"
@@ -75,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
 
-    # 2. Tier-scaled grid matching NEON_BUILD_SPEC E1 protocol
+    # 2. Tier-scaled grid matching Aligned v6 E1 protocol + Owner Call #2 (20 seeds x >= 512 samples)
     if args.tier == "smoke":
         ns = [64]
         dims = [16]
@@ -98,8 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         n_layers = 12
         ft_biases = [0.0, 4.0, 8.0]
         max_rows_bin = 32
-        mc_samples = 256
-        mc_seeds = 3
+        mc_samples = 512
+        mc_seeds = 20
     else:
         ns = [64, 256, 1024]
         dims = [16, 64, 256]
@@ -111,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         ft_biases = [0.0, 4.0, 8.0]
         max_rows_bin = 64
         mc_samples = 512
-        mc_seeds = 5
+        mc_seeds = 20
 
     # 3. Measure theory gamma per (n, d, init_mode) via shared c_half/gamma code
     gamma_records: list[dict[str, Any]] = []
@@ -255,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
         "experiment": "E1",
         "role": "finite_size_theory_reference_not_hypothesis_test",
         "tier": args.tier,
+        "phase0_gates_checked": gate_data is not None,
+        "phase0_gates_path": str(args.gates_path) if gate_data is not None else None,
         "seed": int(args.seed),
         "n_seeds": len(seeds),
         "n_layers": int(n_layers),

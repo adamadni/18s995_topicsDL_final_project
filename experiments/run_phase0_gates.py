@@ -1,21 +1,25 @@
-"""Phase 0 Gate Runner (Neon Build Spec v2 + PREREG_CHANGES updates).
+"""Phase 0 Gate Runner (Aligned v6 Core Scope + PREREG_CHANGES updates).
 
 Executes all pre-registered Phase 0 checks and writes ``results/phase0/gates.json``
-(recording all raw measurements before pass/fail evaluation):
-1. Forensic breakdown of the pilot's ``beta_eff_std = 4930`` (read from pilot results)
-   + Pythia-70M content-key logit spread/gap re-derivation.
+(at pilot tier; non-pilot tiers write ``results/phase0/gates_<tier>.json``; never overwrites
+without ``--overwrite``; raw measurements are recorded before pass/fail evaluation):
+1. Forensic breakdown of the pilot's ``beta_eff_std = 4930`` (reading exact checkpoint from
+   ``results/open_weights/summary.json``, all 5 prompts from ``PROMPT_CORPUS``, and
+   ``max_length_small``/``prepend_bos`` from ``exp2a_pythia_vs_marin.json``) + Pythia-70M
+   content-key logit spread/gap re-derivation across pinned checkpoints.
 2. Gate G0 on ``EleutherAI/pythia-160m`` and ``HuggingFaceTB/SmolLM2-135M`` (32 pilot main
    natural Pile-test docs, length 512, uncapped rows i >= 16, TEXT & BOS, fp32):
    all F1–F8 checks + 4 pre-registered numeric checks (all layers + Layer 0 separately).
 3. Marin Delphi audit (``q_norm``/``k_norm`` execution, learnable gains G_rms & B_l sanity
    bound, position-independent ``rotary_emb.inv_freq`` vs Llama-3 formula) + 32-doc G0 run
    (BOS main & TEXT secondary) + pre-registered criterion (c) role classification.
-4. Matched first-8-doc OLMo-2 diagnostic (``allenai/OLMo-2-0425-1B``, fp32, streaming,
-   length 512, TEXT main & BOS secondary) with >= 512-token assertion and descriptive check.
+4. Matched first-8-doc OLMo-2 diagnostic (``allenai/OLMo-2-0425-1B``, fp32, in a fresh
+   subprocess while the parent holds no loaded model, length 512, BOS matched inclusion
+   bracket with TEXT alongside, >= 512-token & finite-logits assertions, descriptive check).
 5. Gate G1 on ``EleutherAI/pythia-160m`` (32 pilot main natural docs + 32 held-out natural
-   docs for F6 global-mean centering, length 512, 128 probe rows, pre-final-LN block-11,
-   TEXT main + BOS alongside): **centered-rank OLS slope over c in {0.25, 0.5, 1, 2, 4}**
-   decides G1; ``rank(4) - rank(0.25)`` and uncentered rank are logged as diagnostics only.
+   docs, length 512, 128 probe rows, pre-final-LN block-11, TEXT primary + BOS alongside):
+   **uncentered rank(c = 4) - rank(c = 0.25)** decides G1; centered rank diff and 5-point
+   OLS slopes are logged as non-deciding diagnostics only.
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -37,47 +42,69 @@ G1_C_GRID: tuple[float, ...] = (0.25, 0.5, 1.0, 2.0, 4.0)
 
 
 def evaluate_g1_verdict(g1_raw: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate Gate G1 strictly from centered-rank OLS slope over c in {0.25, 0.5, 1, 2, 4}.
+    """Evaluate Gate G1 strictly from aligned v6 uncentered rank(c=4) - rank(c=0.25).
 
-    ``rank(4) - rank(0.25)`` and uncentered rank are diagnostics only and never decide G1.
+    Centered rank diff and 5-point OLS slopes are diagnostics only and never decide G1.
     """
-    text_slope = g1_raw["TEXT"]["centered_slope_vs_ln_c"]
-    bos_slope = g1_raw["BOS"]["centered_slope_vs_ln_c"]
+    text_delta = g1_raw["TEXT"]["uncentered_delta_c4_minus_c025"]
+    bos_delta = g1_raw["BOS"]["uncentered_delta_c4_minus_c025"]
 
-    g1_text_pass = bool(
-        text_slope.get("defined")
-        and text_slope.get("ci_low") is not None
-        and float(text_slope["ci_low"]) > 0.0
+    text_defined = bool(
+        text_delta.get("defined")
+        and text_delta.get("ci_low") is not None
+        and text_delta.get("ci_high") is not None
     )
-    g1_bos_reversal = bool(
-        bos_slope.get("defined")
-        and bos_slope.get("ci_high") is not None
-        and float(bos_slope["ci_high"]) < 0.0
+    bos_defined = bool(
+        bos_delta.get("defined")
+        and bos_delta.get("ci_low") is not None
+        and bos_delta.get("ci_high") is not None
     )
+
+    g1_text_pass = bool(text_defined and float(text_delta["ci_low"]) > 0.0)
+    g1_bos_pass = bool(bos_defined and float(bos_delta["ci_low"]) > 0.0)
+    g1_bos_reversal = bool(bos_defined and float(bos_delta["ci_high"]) < 0.0)
     g1_bos_inconclusive = bool(
-        bos_slope.get("defined")
-        and bos_slope.get("ci_low") is not None
-        and bos_slope.get("ci_high") is not None
-        and float(bos_slope["ci_low"]) <= 0.0 <= float(bos_slope["ci_high"])
+        bos_defined and float(bos_delta["ci_low"]) <= 0.0 <= float(bos_delta["ci_high"])
     )
-    if not g1_text_pass:
+    g1_bos_undefined = bool(not bos_defined)
+
+    if not text_defined:
+        g1_branch = "bos_undefined_halt_or_review"
+        recommended_gpu_runbook = "TEXT G1 interval is undefined; stop and review before running E1-E4."
+    elif not g1_text_pass:
         g1_branch = "fail_in_text_use_route_only"
+        recommended_gpu_runbook = (
+            "TEXT G1 interval includes or lies below 0: use --route-only "
+            "(skip E2b grid; run I3/I4 route decomposition, E2a, E3 static pass, and E4)."
+        )
+    elif g1_bos_undefined:
+        g1_branch = "bos_undefined_halt_or_review"
+        recommended_gpu_runbook = "TEXT passed but BOS G1 interval is undefined; halt for review."
     elif g1_bos_reversal:
         g1_branch = "bos_reversal_halt_owner_decision"
+        recommended_gpu_runbook = (
+            "TEXT passed but BOS reversed (ci_high < 0); halt without choosing a branch; owner decides."
+        )
     else:
         g1_branch = "pass_full_gpu_grid"
+        recommended_gpu_runbook = (
+            "G0 & G1 pass (Tier A + optional Tier B runbook authorized after owner writes 'scope frozen')."
+        )
 
     return {
-        "G1_decision_metric": "centered_erank_ols_slope_over_c_0.25_0.5_1_2_4",
+        "G1_decision_metric": "uncentered_erank_delta_c4_minus_c025",
         "G1_text_pass": g1_text_pass,
+        "G1_bos_pass": g1_bos_pass,
         "G1_bos_reversal": g1_bos_reversal,
         "G1_bos_inconclusive": g1_bos_inconclusive,
+        "G1_bos_undefined": g1_bos_undefined,
         "G1_branch": g1_branch,
+        "recommended_gpu_runbook": recommended_gpu_runbook,
     }
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run Neon Build Spec Phase 0 checks and Gates G0 & G1.")
+    parser = argparse.ArgumentParser(description="Run Aligned v6 Phase 0 checks and Gates G0 & G1.")
     parser.add_argument("--tier", choices=("smoke", "pilot"), default="pilot")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--batch-size", type=int, default=1)
@@ -87,7 +114,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--skip-olmo2", action="store_true", help="Skip 1B OLMo-2 diagnostic (smoke tests only).")
     parser.add_argument("--skip-forensic-4930", action="store_true", help="Skip Pythia-70M pilot forensic trace.")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--overwrite", action="store_true", help="Allow overwriting existing gates JSON output.")
+    parser.add_argument(
+        "--_olmo2-worker",
+        nargs=2,
+        metavar=("IN_JSON", "OUT_JSON"),
+        default=None,
+        help=argparse.SUPPRESS,
+    )
     return parser.parse_args(argv)
+
+
+def _count_module_hooks(module: Any) -> int:
+    total = 0
+    for m in module.modules():
+        total += len(getattr(m, "_forward_hooks", {}))
+        total += len(getattr(m, "_forward_pre_hooks", {}))
+        total += len(getattr(m, "_backward_hooks", {}))
+    return int(total)
 
 
 def _run_f1_to_f8_live_checks(
@@ -102,8 +146,20 @@ def _run_f1_to_f8_live_checks(
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
     from sdpa_dynamics.metrics import compute_probe_clustering
-    from sdpa_dynamics.probe_hf import HFProbeHarness, ProbeIntervention, load_hf_model_fp32
+    from sdpa_dynamics.probe_hf import (
+        HFProbeHarness,
+        ProbeIntervention,
+        assert_model_float32,
+        load_hf_model_fp32,
+    )
     from sdpa_dynamics.stats import spearman_exact_or_perm
+
+    def _is_strict_fp32(mod: Any) -> bool:
+        try:
+            assert_model_float32(mod)
+            return True
+        except TypeError:
+            return False
 
     # Use 1 short prefix (len=160) for fast exact kernel parity checks
     short_len = min(160, int(prep_text.input_ids.shape[1]))
@@ -122,6 +178,7 @@ def _run_f1_to_f8_live_checks(
     # F2a: Kernel-matched eager vs stock eager + post-exit state restoration
     model_eager, _ = load_hf_model_fp32(model_id, attn_implementation="eager")
     model_eager = model_eager.to(device)
+    f8_eager_ok = _is_strict_fp32(model_eager)
     with torch.no_grad():
         stock_eager_out = model_eager(
             input_ids=short_prep.input_ids.to(device), output_attentions=True, use_cache=False
@@ -131,6 +188,7 @@ def _run_f1_to_f8_live_checks(
 
     keys_before = set(ALL_ATTENTION_FUNCTIONS.keys())
     impl_before = model_eager.config._attn_implementation
+    hooks_before_eager = _count_module_hooks(model_eager)
     harness_eager = HFProbeHarness(model_eager, device=device)
     hook_eager = harness_eager.run_pass(
         short_prep,
@@ -144,6 +202,7 @@ def _run_f1_to_f8_live_checks(
     )
     keys_after = set(ALL_ATTENTION_FUNCTIONS.keys())
     impl_after = model_eager.config._attn_implementation
+    hooks_after_eager = _count_module_hooks(model_eager)
     with torch.no_grad():
         post_exit_logits = model_eager(
             input_ids=short_prep.input_ids.to(device), use_cache=False
@@ -169,6 +228,7 @@ def _run_f1_to_f8_live_checks(
         capture_layer0_debug=True,
     )
     raw_z0_c2 = hook_c2["layer0_debug"]["raw_logits"]
+    hooks_after_c2 = _count_module_hooks(model_eager)
     f3_rel_err = float(
         (torch.max(torch.abs(raw_z0_c2 - 2.0 * raw_z0)) / torch.max(torch.abs(2.0 * raw_z0)).clamp(min=1e-8)).item()
     )
@@ -188,10 +248,14 @@ def _run_f1_to_f8_live_checks(
     # F2b: Kernel-matched SDPA fast path vs stock sdpa
     model_sdpa, _ = load_hf_model_fp32(model_id, attn_implementation="sdpa")
     model_sdpa = model_sdpa.to(device)
+    f8_sdpa_ok = _is_strict_fp32(model_sdpa)
     with torch.no_grad():
         stock_sdpa_logits = model_sdpa(
             input_ids=short_prep.input_ids.to(device), use_cache=False
         ).logits.detach().cpu().float()
+    keys_sdpa_before = set(ALL_ATTENTION_FUNCTIONS.keys())
+    impl_sdpa_before = model_sdpa.config._attn_implementation
+    hooks_before_sdpa = _count_module_hooks(model_sdpa)
     harness_sdpa = HFProbeHarness(model_sdpa, device=device)
     hook_sdpa = harness_sdpa.run_pass(
         short_prep,
@@ -201,6 +265,9 @@ def _run_f1_to_f8_live_checks(
         capture_probe_residuals=False,
         return_logits=True,
     )
+    keys_sdpa_after = set(ALL_ATTENTION_FUNCTIONS.keys())
+    impl_sdpa_after = model_sdpa.config._attn_implementation
+    hooks_after_sdpa = _count_module_hooks(model_sdpa)
     f2_sdpa_diff = float(torch.max(torch.abs(hook_sdpa["logits"] - stock_sdpa_logits)).item())
     del harness_sdpa, model_sdpa, stock_sdpa_logits
     gc.collect()
@@ -209,8 +276,13 @@ def _run_f1_to_f8_live_checks(
     f4_res = spearman_exact_or_perm([1, 2, 3, 4, 5], [10, 20, 30, 40, 50])
     f4_ok = bool(abs(f4_res["p_value"] - (2.0 / 120.0)) < 1e-9 and f4_res["descriptive_only"])
 
-    # F5: Explicit BOS vs TEXT first-token IDs logged & distinct
-    f5_ok = bool(len(set(prep_bos.first_token_ids)) == 1 and len(prep_text.first_token_ids) == len(prep_bos.first_token_ids))
+    # F5: Explicit BOS vs TEXT first-token IDs logged, invariant on BOS, & distinct from TEXT
+    f5_ok = bool(
+        len(prep_bos.first_token_ids) > 0
+        and len(set(prep_bos.first_token_ids)) == 1
+        and len(prep_text.first_token_ids) == len(prep_bos.first_token_ids)
+        and prep_bos.first_token_ids[0] not in set(prep_text.first_token_ids)
+    )
 
     # F6: Held-out global mean centering has ~0 cosine bias on isotropic random vectors
     rng = np.random.default_rng(42)
@@ -221,18 +293,35 @@ def _run_f1_to_f8_live_checks(
     cl_f6 = compute_probe_clustering(x_rand, np.zeros((32, d_dim)), global_mean=gmean, expected_rows=128)
     f6_ok = bool(abs(cl_f6["centered_cosine"]) < 0.01)
 
-    all_pass = bool(
-        f1_attn_diff < 1e-4
-        and f2_eager_diff < 1e-4
+    leftover_hooks = int(
+        (hooks_after_eager - hooks_before_eager)
+        + (hooks_after_c2 - hooks_before_eager)
+        + (hooks_after_sdpa - hooks_before_sdpa)
+    )
+    registry_clean = bool(
+        keys_before == keys_after
+        and impl_before == impl_after
+        and keys_sdpa_before == keys_sdpa_after
+        and impl_sdpa_before == impl_sdpa_after
+        and leftover_hooks == 0
+    )
+    f2_ok = bool(
+        f2_eager_diff < 1e-4
         and f2_sdpa_diff < 1e-4
         and f2_post_exit_diff < 1e-6
-        and keys_before == keys_after
-        and impl_before == impl_after
+        and registry_clean
+    )
+    f8_ok = bool(f8_eager_ok and f8_sdpa_ok)
+
+    all_pass = bool(
+        f1_attn_diff < 1e-4
+        and f2_ok
         and f3_rel_err < 1e-5
         and f4_ok
         and f5_ok
         and f6_ok
         and f7_rows_ok
+        and f8_ok
     )
     return {
         "F1_attn_max_abs_diff": f1_attn_diff,
@@ -240,8 +329,10 @@ def _run_f1_to_f8_live_checks(
         "F2_eager_max_abs_diff": f2_eager_diff,
         "F2_sdpa_max_abs_diff": f2_sdpa_diff,
         "F2_post_exit_diff": f2_post_exit_diff,
-        "F2_registry_clean": bool(keys_before == keys_after and impl_before == impl_after),
-        "F2_pass": bool(f2_eager_diff < 1e-4 and f2_sdpa_diff < 1e-4 and f2_post_exit_diff < 1e-6 and keys_before == keys_after),
+        "F2_leftover_hooks": leftover_hooks,
+        "F2_impl_restored": bool(impl_before == impl_after and impl_sdpa_before == impl_sdpa_after),
+        "F2_registry_clean": registry_clean,
+        "F2_pass": f2_ok,
         "F3_layer0_c2_rel_err": f3_rel_err,
         "F3_pass": bool(f3_rel_err < 1e-5),
         "F4_5pt_p_value": f4_res["p_value"],
@@ -253,7 +344,8 @@ def _run_f1_to_f8_live_checks(
         "F6_pass": f6_ok,
         "F7_probe_rows": 128,
         "F7_pass": f7_rows_ok,
-        "F8_fp32_enforced": True,
+        "F8_fp32_enforced": f8_ok,
+        "F8_pass": f8_ok,
         "all_f1_to_f8_pass": all_pass,
     }
 
@@ -333,11 +425,48 @@ def _evaluate_g0_on_pass(pass_out: dict[str, Any], seed: int = 42) -> dict[str, 
     }
 
 
+def _tokenize_pilot_prompt(
+    tokenizer: Any,
+    prompt: str,
+    max_length: int,
+    prepend_bos: bool,
+) -> Any:
+    """Inline replica of pilot prompt tokenization (identical to legacy _tokenize_prompt)."""
+    import torch
+
+    enc = tokenizer(
+        prompt,
+        return_tensors="pt",
+        truncation=True,
+        max_length=max_length,
+        add_special_tokens=True,
+    )
+    input_ids = enc["input_ids"]
+    if input_ids.ndim == 1:
+        input_ids = input_ids.unsqueeze(0)
+    input_ids = input_ids.to(dtype=torch.long)
+
+    bos_id = (
+        tokenizer.bos_token_id
+        if getattr(tokenizer, "bos_token_id", None) is not None
+        else getattr(tokenizer, "eos_token_id", None)
+    )
+    if prepend_bos and bos_id is not None:
+        if input_ids.shape[1] == 0 or int(input_ids[0, 0].item()) != int(bos_id):
+            bos_tok = torch.tensor([[int(bos_id)]], dtype=input_ids.dtype)
+            input_ids = torch.cat([bos_tok, input_ids], dim=1)[:, :max_length]
+    if input_ids.shape[1] == 0:
+        fallback_id = int(bos_id) if bos_id is not None else 0
+        input_ids = torch.tensor([[fallback_id]], dtype=torch.long)
+    return input_ids
+
+
 def _run_forensic_4930_and_pythia70m_rederivation(
     docs_8: list[dict[str, Any]],
     device: Any,
 ) -> dict[str, Any]:
-    """Audit v2 §2.6 & Audit v3 §5: read exact pilot 4930 checkpoint/prompt and decompose masked vs sink vs content."""
+    """P8 / Audit v2 §2.6: read exact pilot 4930 checkpoint + all 5 PROMPT_CORPUS prompts and decompose."""
+    import importlib.util
     import numpy as np
     import torch
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
@@ -346,51 +475,57 @@ def _run_forensic_4930_and_pythia70m_rederivation(
     from sdpa_dynamics.probe_hf import HFProbeHarness, ProbeIntervention, _repeat_kv, load_hf_model_fp32
 
     pilot_summary_path = REPO_ROOT / "results" / "open_weights" / "summary.json"
-    pilot_ckpt = ("EleutherAI/pythia-70m", "step143000")
-    reported_val = None
-    pilot_prompt = None
+    exp2a_pilot_path = REPO_ROOT / "results" / "open_weights" / "exp2a_pythia_vs_marin.json"
+    open_weights_script = REPO_ROOT / "experiments" / "run_open_weights.py"
 
-    if pilot_summary_path.exists():
-        ps = json.loads(pilot_summary_path.read_text(encoding="utf-8"))
-        best_row = max(
-            ps.get("model_table", []),
-            key=lambda r: float(r.get("mean_beta_eff_std", 0.0)),
-            default=None,
-        )
-        if best_row is not None:
-            pilot_ckpt = (str(best_row["model_id"]), str(best_row["revision"]))
-            reported_val = float(best_row["mean_beta_eff_std"])
+    if not pilot_summary_path.exists():
+        raise FileNotFoundError(f"P8: missing required pilot summary at {pilot_summary_path}")
+    if not exp2a_pilot_path.exists():
+        raise FileNotFoundError(f"P8: missing required pilot exp2a metadata at {exp2a_pilot_path}")
+    if not open_weights_script.exists():
+        raise FileNotFoundError(f"P8: missing required pilot script at {open_weights_script}")
 
-    # Load exact pilot prompt #0 from experiments/run_open_weights.py if available
-    try:
-        import importlib.util
-        spec_mod = importlib.util.spec_from_file_location(
-            "legacy_open_weights", REPO_ROOT / "experiments" / "run_open_weights.py"
-        )
-        if spec_mod and spec_mod.loader:
-            mod = importlib.util.module_from_spec(spec_mod)
-            spec_mod.loader.exec_module(mod)
-            prompts = getattr(mod, "CANONICAL_PROMPTS", None) or getattr(mod, "PROMPTS", None)
-            if isinstance(prompts, dict):
-                pilot_prompt = next(iter(prompts.values()))
-            elif isinstance(prompts, list) and prompts:
-                pilot_prompt = prompts[0] if isinstance(prompts[0], str) else str(prompts[0].get("text", ""))
-    except Exception:
-        pilot_prompt = None
+    ps = json.loads(pilot_summary_path.read_text(encoding="utf-8"))
+    rows = [r for r in ps.get("model_table", []) if "mean_beta_eff_std" in r]
+    if not rows:
+        raise ValueError(f"P8: no model_table rows with mean_beta_eff_std in {pilot_summary_path}")
+    best_row = max(rows, key=lambda r: float(r["mean_beta_eff_std"]))
+    pilot_ckpt = (str(best_row["model_id"]), str(best_row["revision"]))
+    reported_val = float(best_row["mean_beta_eff_std"])
 
-    if not pilot_prompt:
-        pilot_prompt = docs_8[0]["text"][:1000]
+    exp2a_meta = json.loads(exp2a_pilot_path.read_text(encoding="utf-8"))
+    pilot_cfg = exp2a_meta.get("metadata", {}).get("config")
+    if not isinstance(pilot_cfg, dict):
+        raise ValueError(f"P8: missing metadata.config in {exp2a_pilot_path}")
+    max_length_small = int(pilot_cfg["max_length_small"])
+    prepend_bos = bool(pilot_cfg["prepend_bos"])
+    expected_prompt_ids = [str(pid) for pid in pilot_cfg.get("prompt_ids", [])]
+    if not expected_prompt_ids:
+        raise ValueError(f"P8: missing metadata.config.prompt_ids in {exp2a_pilot_path}")
 
-    # One-off inline replication of old pre-fix beta_eff_std logic (NOT kept in src/)
+    spec_mod = importlib.util.spec_from_file_location("legacy_open_weights", open_weights_script)
+    if spec_mod is None or spec_mod.loader is None:
+        raise RuntimeError(f"P8: could not load module spec from {open_weights_script}")
+    mod = importlib.util.module_from_spec(spec_mod)
+    spec_mod.loader.exec_module(mod)
+    prompt_corpus = getattr(mod, "PROMPT_CORPUS", None)
+    if not isinstance(prompt_corpus, list) or not prompt_corpus:
+        raise ValueError(f"P8: PROMPT_CORPUS not found or empty in {open_weights_script}")
+
+    prompt_by_id = {str(p["id"]): str(p["text"]) for p in prompt_corpus}
+    missing_pids = [pid for pid in expected_prompt_ids if pid not in prompt_by_id]
+    if missing_pids:
+        raise ValueError(f"P8: prompt_ids missing from PROMPT_CORPUS: {missing_pids}")
+    pilot_prompts = [(pid, prompt_by_id[pid]) for pid in expected_prompt_ids]
+
+    # One-off inline replication of old pre-fix beta_eff_std logic across all 5 pilot prompts
     model, tok = load_hf_model_fp32(pilot_ckpt[0], revision=pilot_ckpt[1], attn_implementation="eager")
     model = model.to(device)
-    enc = tok(pilot_prompt, return_tensors="pt", truncation=True, max_length=128, add_special_tokens=True)
-    input_ids = enc["input_ids"].to(device)
-    bos_id = tok.bos_token_id if tok.bos_token_id is not None else tok.eos_token_id
-    if bos_id is not None and int(input_ids[0, 0].item()) != int(bos_id):
-        input_ids = torch.cat([torch.tensor([[int(bos_id)]], device=device), input_ids], dim=1)[:, :128]
+    n_layers_pilot = int(getattr(model.config, "num_hidden_layers", 0) or len(model.gpt_neox.layers))
 
-    layer_breakdown: list[dict[str, float]] = []
+    per_prompt_layers: list[list[dict[str, float]]] = []
+    prompt_summaries: list[dict[str, Any]] = []
+    prompt_layers_cur: list[dict[str, float]] = []
 
     def _diag_attn(module, query, key, value, attention_mask, scaling=None, dropout=0.0, **kwargs):
         if scaling is None:
@@ -415,7 +550,9 @@ def _run_forensic_4930_and_pythia70m_rederivation(
         old_stds = []
         content_stds = []
         sink_col_max = float(raw[:, :, :, 0].abs().max().item())
-        content_max = float(raw[:, :, 1:, 1:][tril[1:, 1:].unsqueeze(0).unsqueeze(0).expand(1, raw.shape[1], -1, -1)].abs().max().item())
+        content_max = float(
+            raw[:, :, 1:, 1:][tril[1:, 1:].unsqueeze(0).unsqueeze(0).expand(1, raw.shape[1], -1, -1)].abs().max().item()
+        )
         min_masked_val = float(post_mask[0, 0][masked_upper].min().item()) if masked_upper.any() else 0.0
         max_masked_val = float(post_mask[0, 0][masked_upper].max().item()) if masked_upper.any() else 0.0
         for h in range(raw.shape[1]):
@@ -423,7 +560,7 @@ def _run_forensic_4930_and_pythia70m_rederivation(
             old_stds.append(float(v_old.std(unbiased=False).item()) if v_old.numel() > 1 else 0.0)
             v_c = raw[0, h, 1:, 1:][tril[1:, 1:]]
             content_stds.append(float(v_c.std(unbiased=False).item()) if v_c.numel() > 1 else 0.0)
-        layer_breakdown.append(
+        prompt_layers_cur.append(
             {
                 "old_beta_eff_std_mean": float(np.mean(old_stds)),
                 "old_beta_eff_std_max_head": float(np.max(old_stds)),
@@ -445,15 +582,49 @@ def _run_forensic_4930_and_pythia70m_rederivation(
     model.config._attn_implementation = key_name
     try:
         with torch.no_grad():
-            model(input_ids=input_ids, use_cache=False)
+            for pid, ptext in pilot_prompts:
+                prompt_layers_cur = []
+                input_ids = _tokenize_pilot_prompt(tok, ptext, max_length=max_length_small, prepend_bos=prepend_bos).to(device)
+                model(input_ids=input_ids, use_cache=False)
+                if len(prompt_layers_cur) != n_layers_pilot:
+                    raise RuntimeError(
+                        f"P8: expected {n_layers_pilot} layer traces for prompt '{pid}', got {len(prompt_layers_cur)}"
+                    )
+                per_prompt_layers.append(list(prompt_layers_cur))
+                prompt_summaries.append(
+                    {
+                        "prompt_id": pid,
+                        "seq_len": int(input_ids.shape[1]),
+                        "mean_old_beta_eff_std": float(np.mean([r["old_beta_eff_std_mean"] for r in prompt_layers_cur])),
+                        "total_leaked_masked_entries": int(sum(r["leaked_masked_entries"] for r in prompt_layers_cur)),
+                    }
+                )
     finally:
         model.config._attn_implementation = prev_impl
         ALL_ATTENTION_FUNCTIONS.pop(key_name, None)
 
+    layer_breakdown: list[dict[str, float]] = []
+    for l_idx in range(n_layers_pilot):
+        rows_l = [pl[l_idx] for pl in per_prompt_layers]
+        layer_breakdown.append(
+            {
+                "layer": int(l_idx),
+                "old_beta_eff_std_mean": float(np.mean([r["old_beta_eff_std_mean"] for r in rows_l])),
+                "old_beta_eff_std_max_head": float(np.max([r["old_beta_eff_std_max_head"] for r in rows_l])),
+                "leaked_masked_entries_mean_per_prompt": float(np.mean([r["leaked_masked_entries"] for r in rows_l])),
+                "leaked_masked_entries_total": int(sum(r["leaked_masked_entries"] for r in rows_l)),
+                "masked_min_val": float(np.min([r["masked_min_val"] for r in rows_l])),
+                "masked_max_val": float(np.max([r["masked_max_val"] for r in rows_l])),
+                "sink_col0_max_abs_raw": float(np.max([r["sink_col0_max_abs_raw"] for r in rows_l])),
+                "content_max_abs_raw": float(np.max([r["content_max_abs_raw"] for r in rows_l])),
+                "content_only_std_mean": float(np.mean([r["content_only_std_mean"] for r in rows_l])),
+            }
+        )
+
     del model, tok
     gc.collect()
 
-    # Re-derive Pythia-70M content-key logit spread/gap across pilot checkpoints on docs_8 (len 256)
+    # Re-derive Pythia-70M content-key logit spread/gap across pinned checkpoints on docs_8 (len 256)
     rederived: list[dict[str, Any]] = []
     for rev in ("step0", "step1000", "step10000", "step50000", "step143000"):
         m70, t70 = load_hf_model_fp32("EleutherAI/pythia-70m", revision=rev, attn_implementation="eager")
@@ -484,6 +655,13 @@ def _run_forensic_4930_and_pythia70m_rederivation(
     return {
         "pilot_reported_checkpoint": {"model_id": pilot_ckpt[0], "revision": pilot_ckpt[1]},
         "pilot_reported_mean_beta_eff_std": reported_val,
+        "pilot_config_used": {
+            "max_length_small": max_length_small,
+            "prepend_bos": prepend_bos,
+            "prompt_ids": expected_prompt_ids,
+        },
+        "recomputed_overall_mean_old_beta_eff_std": float(np.mean([l["old_beta_eff_std_mean"] for l in layer_breakdown])),
+        "per_prompt_summaries": prompt_summaries,
         "forensic_layer_breakdown": layer_breakdown,
         "pythia_70m_rederived_content_spread_gap": rederived,
     }
@@ -491,14 +669,20 @@ def _run_forensic_4930_and_pythia70m_rederivation(
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args._olmo2_worker is not None:
+        return _run_olmo2_worker(
+            Path(args._olmo2_worker[0]),
+            Path(args._olmo2_worker[1]),
+            device_str=args.device,
+        )
+
     import numpy as np
     import torch
 
-    from _v2_common import get_git_commit, utc_now_iso, write_json_atomic
+    from _v2_common import file_sha256, get_git_commit, utc_now_iso, write_json_atomic
     from sdpa_dynamics.data import (
         MODEL_SPECS,
         TIER_CONFIGS,
-        _encode_no_special,
         build_full_length_inputs,
         build_left_truncation_inputs,
         build_or_load_pile_manifest,
@@ -518,10 +702,15 @@ def main(argv: list[str] | None = None) -> int:
 
     dev = resolve_device(args.device)
     tier = TIER_CONFIGS[args.tier]
-    out_path = args.output_dir / "gates.json"
+    out_filename = "gates.json" if args.tier == "pilot" else f"gates_{args.tier}.json"
+    out_path = args.output_dir / out_filename
     if args.resume and out_path.exists():
         print(f"[Phase0] Found existing {out_path}; skipping (--resume).")
         return 0
+    if out_path.exists() and not args.overwrite:
+        raise FileExistsError(
+            f"Refusing to overwrite existing Phase 0 output {out_path} without --overwrite (or --resume)."
+        )
 
     print("[Phase0] Building/loading deterministic Pile-test manifest...")
     docs, manifest_meta = build_or_load_pile_manifest(args.manifest_dir)
@@ -530,8 +719,23 @@ def main(argv: list[str] | None = None) -> int:
     first8_docs = pilot_main_docs[: min(8, len(pilot_main_docs))]
     eval_len = tier.max_len  # 512 at pilot tier
 
+    prereg_path = REPO_ROOT / "docs" / "PREREG_CHANGES.md"
+    scope_path = REPO_ROOT / "docs" / "PROJECT_SCOPE.md"
+
     results: dict[str, Any] = {
         "phase": "Phase 0 Gates (G0, G1, Marin Audit, OLMo-2 Diagnostic, 4930 Forensic)",
+        "metadata": {
+            "tier": args.tier,
+            "output_file": str(out_path),
+            "prereg_changes_sha256": file_sha256(prereg_path) if prereg_path.exists() else None,
+            "project_scope_sha256": file_sha256(scope_path) if scope_path.exists() else None,
+            "g1_h1b_doc_overlap": {
+                "g1_n_docs": len(pilot_main_docs),
+                "g1_doc_ids": [d["doc_id"] for d in pilot_main_docs],
+                "overlap_with_full_128_main": len(pilot_main_docs),
+                "note": "G1 runs on the first 32 pilot natural_main docs; 128-doc full E2b overlaps on these 32 docs.",
+            },
+        },
         "tier": args.tier,
         "n_docs_g0_g1": len(pilot_main_docs),
         "n_docs_held_out": len(pilot_held_out_docs),
@@ -676,19 +880,19 @@ def main(argv: list[str] | None = None) -> int:
                 g1_conds[cond] = {
                     "first_token_ids_sample": p_in.first_token_ids[:5],
                     "c_grid": list(G1_C_GRID),
-                    "centered_slope_vs_ln_c": centered_slope,
-                    "erank_centered_by_c": {
-                        str(c): document_bootstrap_ci(centered_by_c[str(c)], n_resamples=n_boot, seed=args.seed)
+                    "uncentered_delta_c4_minus_c025": uncentered_diff,
+                    "erank_uncentered_by_c": {
+                        str(c): document_bootstrap_ci(uncentered_by_c[str(c)], n_resamples=n_boot, seed=args.seed)
                         for c in G1_C_GRID
                     },
                     "loss_by_c": losses_by_c,
                     "diagnostics": {
-                        "note": "Diagnostics only; centered_slope_vs_ln_c decides G1.",
+                        "note": "Diagnostics only; uncentered_delta_c4_minus_c025 decides G1.",
                         "centered_delta_c4_minus_c025": centered_diff,
+                        "centered_slope_vs_ln_c": centered_slope,
                         "uncentered_slope_vs_ln_c": uncentered_slope,
-                        "uncentered_delta_c4_minus_c025": uncentered_diff,
-                        "erank_uncentered_by_c": {
-                            str(c): document_bootstrap_ci(uncentered_by_c[str(c)], n_resamples=n_boot, seed=args.seed)
+                        "erank_centered_by_c": {
+                            str(c): document_bootstrap_ci(centered_by_c[str(c)], n_resamples=n_boot, seed=args.seed)
                             for c in G1_C_GRID
                         },
                     },
@@ -759,77 +963,42 @@ def main(argv: list[str] | None = None) -> int:
     del m_harness, m_model, m_tok
     gc.collect()
 
-    # 4. Matched first-8-doc OLMo-2 diagnostic (fp32, streaming, len 512, TEXT main & BOS secondary)
+    # 4. Matched first-8-doc OLMo-2 diagnostic in a subprocess (P7) with BOS inclusion bracket (Owner Call #1)
     if not args.skip_olmo2:
         olmo2_id = "allenai/OLMo-2-0425-1B"
         validate_eval_context_length(olmo2_id, eval_len)
-        olmo2_main_cond = MODEL_SPECS[olmo2_id].main_first_token  # TEXT under first-token default rule
-        print(f"[Phase0] Step 4: Running memory-safe OLMo-2 streaming diagnostic on first {len(first8_docs)} docs...")
-        o_model, o_tok = load_hf_model_fp32(olmo2_id, attn_implementation="eager")
-        # Assert every one of the 8 docs has >= 512 tokens under OLMo-2's tokenizer (Audit v4 §5)
-        olmo2_tok_lens = [len(_encode_no_special(o_tok, d["text"])) for d in first8_docs]
-        if any(tl < eval_len for tl in olmo2_tok_lens):
-            raise AssertionError(f"OLMo-2 token length < {eval_len}: {olmo2_tok_lens}")
-
-        o_harness = HFProbeHarness(o_model, device=dev)
-        olmo2_conds: dict[str, Any] = {}
-        for cond in ("TEXT", "BOS"):
-            op = build_full_length_inputs(first8_docs, o_tok, seq_len=eval_len, first_token_condition=cond)
-            o_out = o_harness.run_pass(
-                op, intervention=ProbeIntervention(mode="none"), batch_size=1,
-                collect_attn_stats=True, compute_c_curve=False, compute_ov_ratios=True,
-                capture_probe_residuals=False,
-            )
-            olmo2_conds[cond] = {
-                "first_token_ids": op.first_token_ids,
-                "mean_sink_mass": float(np.mean([l["sink_mass"].mean() for l in o_out["attn_stats"]])),
-                "median_ov_value_ratio": float(
-                    np.median(np.concatenate([r.mean(axis=0) for r in o_out["ov_value_ratios"]]))
-                ),
-                "mean_ov_value_ratio": float(
-                    np.mean(np.concatenate([r.mean(axis=0) for r in o_out["ov_value_ratios"]]))
-                ),
-                "median_logit_spread": float(
-                    np.median(np.concatenate([l["logit_spread"].mean(axis=0) for l in o_out["attn_stats"]]))
-                ),
-            }
-        del o_harness, o_model, o_tok
-        gc.collect()
-
-        # Primary comparison in OLMo-2's main condition (TEXT); secondary BOS comparison logged alongside
-        ref_main = olmo2_ref_8docs[olmo2_main_cond]
-        ref_sinks = [v["mean_sink_mass"] for v in ref_main.values()]
-        ref_rhovs = [v["median_ov_value_ratio"] for v in ref_main.values()]
-        o_sink = olmo2_conds[olmo2_main_cond]["mean_sink_mass"]
-        o_rhov = olmo2_conds[olmo2_main_cond]["median_ov_value_ratio"]
-        in_sink_range = bool(min(ref_sinks) <= o_sink <= max(ref_sinks))
-        in_rhov_range = bool(min(ref_rhovs) <= o_rhov <= max(ref_rhovs))
-
-        ref_bos = olmo2_ref_8docs["BOS"]
-        bos_sinks = [v["mean_sink_mass"] for v in ref_bos.values()]
-        bos_rhovs = [v["median_ov_value_ratio"] for v in ref_bos.values()]
-        in_sink_bos = bool(min(bos_sinks) <= olmo2_conds["BOS"]["mean_sink_mass"] <= max(bos_sinks))
-        in_rhov_bos = bool(min(bos_rhovs) <= olmo2_conds["BOS"]["median_ov_value_ratio"] <= max(bos_rhovs))
-
-        results["olmo2_diagnostic"] = {
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        in_file = args.output_dir / "_olmo2_worker_in.json"
+        out_file = args.output_dir / "_olmo2_worker_out.json"
+        worker_payload = {
             "model_id": olmo2_id,
-            "main_first_token": olmo2_main_cond,
-            "n_docs": len(first8_docs),
-            "doc_ids": [d["doc_id"] for d in first8_docs],
-            "doc_token_lengths_olmo2": olmo2_tok_lens,
-            "all_docs_ge_eval_len": True,
-            "descriptive_note": (
-                f"Descriptive point-value check on first 8 pilot main natural docs in main condition "
-                f"{olmo2_main_cond} (no interval; 2-model interval is narrow/strict); BOS comparison logged alongside."
-            ),
-            "matched_reference_by_condition": olmo2_ref_8docs,
-            "olmo2_conditions": olmo2_conds,
-            "sink_in_pythia_smollm2_range": in_sink_range,
-            "ov_value_ratio_in_pythia_smollm2_range": in_rhov_range,
-            "secondary_bos_sink_in_range": in_sink_bos,
-            "secondary_bos_ov_value_ratio_in_range": in_rhov_bos,
-            "include_olmo2_in_e2_to_e4": bool(in_sink_range and in_rhov_range),
+            "docs": first8_docs,
+            "olmo2_ref_8docs": olmo2_ref_8docs,
+            "eval_len": int(eval_len),
+            "seed": int(args.seed),
         }
+        try:
+            in_file.write_text(json.dumps(worker_payload), encoding="utf-8")
+            print(
+                f"[Phase0] Step 4: Spawning OLMo-2 subprocess on first {len(first8_docs)} docs "
+                "(parent holds zero loaded models)..."
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve()),
+                    "--device",
+                    args.device,
+                    "--_olmo2-worker",
+                    str(in_file),
+                    str(out_file),
+                ],
+                check=True,
+            )
+            results["olmo2_diagnostic"] = json.loads(out_file.read_text(encoding="utf-8"))
+        finally:
+            in_file.unlink(missing_ok=True)
+            out_file.unlink(missing_ok=True)
 
     # Write RAW measurements to disk BEFORE evaluating final verdicts (Audit v2 §1)
     results["raw_written_at_utc"] = utc_now_iso()
@@ -854,6 +1023,128 @@ def main(argv: list[str] | None = None) -> int:
     }
     write_json_atomic(out_path, results)
     print(f"[Phase0] Complete. Verdicts: {json.dumps(results['verdicts'], indent=2)}")
+    return 0
+
+
+def _run_olmo2_worker(in_json: Path, out_json: Path, device_str: str = "auto") -> int:
+    """P7 isolated subprocess worker for matched first-8-doc OLMo-2 diagnostic."""
+    import numpy as np
+    import torch
+
+    from _v2_common import write_json_atomic
+    from sdpa_dynamics.data import (
+        MODEL_SPECS,
+        _encode_no_special,
+        build_full_length_inputs,
+        resolve_pinned_revision,
+        validate_eval_context_length,
+    )
+    from sdpa_dynamics.probe_hf import (
+        HFProbeHarness,
+        ProbeIntervention,
+        assert_model_float32,
+        load_hf_model_fp32,
+        resolve_device,
+    )
+
+    payload = json.loads(in_json.read_text(encoding="utf-8"))
+    olmo2_id = str(payload["model_id"])
+    first8_docs = payload["docs"]
+    olmo2_ref_8docs = payload["olmo2_ref_8docs"]
+    eval_len = int(payload["eval_len"])
+
+    dev = resolve_device(device_str)
+    validate_eval_context_length(olmo2_id, eval_len)
+    commit_sha = resolve_pinned_revision(olmo2_id, "main")
+    olmo2_main_cond = MODEL_SPECS[olmo2_id].main_first_token  # TEXT if included in E2-E4
+
+    o_model, o_tok = load_hf_model_fp32(olmo2_id, revision="main", attn_implementation="eager")
+    assert_model_float32(o_model)
+
+    # Assert every one of the 8 docs has >= 512 tokens under OLMo-2's tokenizer
+    olmo2_tok_lens = [len(_encode_no_special(o_tok, d["text"])) for d in first8_docs]
+    if any(tl < eval_len for tl in olmo2_tok_lens):
+        raise AssertionError(f"OLMo-2 token length < {eval_len}: {olmo2_tok_lens}")
+
+    o_harness = HFProbeHarness(o_model, device=dev)
+    olmo2_conds: dict[str, Any] = {}
+    finite_logits_ok = True
+    for cond in ("BOS", "TEXT"):
+        op = build_full_length_inputs(first8_docs, o_tok, seq_len=eval_len, first_token_condition=cond)
+        if cond == "BOS":
+            with torch.no_grad():
+                chk_logits = o_model(input_ids=op.input_ids[:1].to(dev), use_cache=False).logits
+                if not torch.isfinite(chk_logits).all():
+                    raise RuntimeError("OLMo-2 forward pass produced non-finite logits.")
+                del chk_logits
+        o_out = o_harness.run_pass(
+            op,
+            intervention=ProbeIntervention(mode="none"),
+            batch_size=1,
+            collect_attn_stats=True,
+            compute_c_curve=False,
+            compute_ov_ratios=True,
+            capture_probe_residuals=False,
+        )
+        olmo2_conds[cond] = {
+            "first_token_ids": op.first_token_ids,
+            "mean_sink_mass": float(np.mean([l["sink_mass"].mean() for l in o_out["attn_stats"]])),
+            "median_ov_value_ratio": float(
+                np.median(np.concatenate([r.mean(axis=0) for r in o_out["ov_value_ratios"]]))
+            ),
+            "mean_ov_value_ratio": float(
+                np.mean(np.concatenate([r.mean(axis=0) for r in o_out["ov_value_ratios"]]))
+            ),
+            "median_logit_spread": float(
+                np.median(np.concatenate([l["logit_spread"].mean(axis=0) for l in o_out["attn_stats"]]))
+            ),
+        }
+
+    del o_harness, o_model, o_tok
+    gc.collect()
+
+    # Owner Call #1: Phase 0 inclusion check is BOS identically across OLMo-2, Pythia-160M, and SmolLM2-135M,
+    # with TEXT logged alongside; OLMo-2's main_first_token (if ever included in E2-E4) is TEXT.
+    ref_bos = olmo2_ref_8docs["BOS"]
+    bos_sinks = [v["mean_sink_mass"] for v in ref_bos.values()]
+    bos_rhovs = [v["median_ov_value_ratio"] for v in ref_bos.values()]
+    o_sink_bos = olmo2_conds["BOS"]["mean_sink_mass"]
+    o_rhov_bos = olmo2_conds["BOS"]["median_ov_value_ratio"]
+    in_sink_bos = bool(min(bos_sinks) <= o_sink_bos <= max(bos_sinks))
+    in_rhov_bos = bool(min(bos_rhovs) <= o_rhov_bos <= max(bos_rhovs))
+
+    ref_text = olmo2_ref_8docs["TEXT"]
+    text_sinks = [v["mean_sink_mass"] for v in ref_text.values()]
+    text_rhovs = [v["median_ov_value_ratio"] for v in ref_text.values()]
+    in_sink_text = bool(min(text_sinks) <= olmo2_conds["TEXT"]["mean_sink_mass"] <= max(text_sinks))
+    in_rhov_text = bool(min(text_rhovs) <= olmo2_conds["TEXT"]["median_ov_value_ratio"] <= max(text_rhovs))
+
+    diag_result = {
+        "model_id": olmo2_id,
+        "commit_sha": commit_sha,
+        "phase0_inclusion_condition": "BOS",
+        "main_first_token": olmo2_main_cond,
+        "subprocess_isolated": True,
+        "finite_logits_verified": finite_logits_ok,
+        "pilot_rho_v_reference": 1.98,
+        "n_docs": len(first8_docs),
+        "doc_ids": [d["doc_id"] for d in first8_docs],
+        "doc_token_lengths_olmo2": olmo2_tok_lens,
+        "all_docs_ge_eval_len": True,
+        "descriptive_note": (
+            "Descriptive point-value check on first 8 pilot main natural docs under BOS identically across "
+            "OLMo-2, Pythia-160M, and SmolLM2-135M (no interval; re-deriving pilot rho_V = 1.98), with TEXT "
+            "logged alongside. OLMo-2's main_first_token if included in E2-E4 is TEXT."
+        ),
+        "matched_reference_by_condition": olmo2_ref_8docs,
+        "olmo2_conditions": olmo2_conds,
+        "sink_in_pythia_smollm2_range": in_sink_bos,
+        "ov_value_ratio_in_pythia_smollm2_range": in_rhov_bos,
+        "secondary_text_sink_in_range": in_sink_text,
+        "secondary_text_ov_value_ratio_in_range": in_rhov_text,
+        "include_olmo2_in_e2_to_e4": bool(in_sink_bos and in_rhov_bos),
+    }
+    write_json_atomic(out_json, diag_result)
     return 0
 
 
