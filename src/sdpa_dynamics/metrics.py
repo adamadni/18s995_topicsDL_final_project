@@ -729,7 +729,7 @@ def compute_finite_size_gamma_refs(
 
     # 2. n_seeds Monte Carlo i.i.d. Gaussian reference (drawn from each bin's actual i distribution)
     gauss_gammas: list[float] = []
-    c_t = torch.as_tensor(cg, dtype=torch.float32)
+    c_t = torch.as_tensor(cg, dtype=torch.float64)
 
     for s_idx in range(n_seeds):
         rng = np.random.default_rng(base_seed + 1009 * s_idx)
@@ -744,13 +744,13 @@ def compute_finite_size_gamma_refs(
             for ui, cnt in zip(uniq_i, inv_counts):
                 ui_int = int(ui)
                 cnt_int = int(cnt)
-                z_np = rng.normal(0.0, gaussian_sigma, size=(cnt_int, ui_int)).astype(np.float32)
-                z_t = torch.from_numpy(z_np)  # (cnt, ui)
-                scaled = z_t.unsqueeze(1) * c_t.view(1, K, 1)  # (cnt, K, ui)
+                z_np = rng.normal(0.0, gaussian_sigma, size=(cnt_int, ui_int)).astype(np.float64)
+                z_t = torch.from_numpy(z_np)  # (cnt, ui), float64
+                scaled = z_t.unsqueeze(1) * c_t.view(1, K, 1)  # (cnt, K, ui), float64
                 lp = F.log_softmax(scaled, dim=-1)
                 p = lp.exp()
                 prod = torch.where(p > 0.0, p * lp, torch.zeros_like(p))
-                h_vals = -prod.sum(dim=-1).to(torch.float64) / math.log(ui_int)
+                h_vals = -prod.sum(dim=-1) / math.log(ui_int)
                 h_acc += h_vals.sum(dim=0).numpy()
             g_h_bins[b] = h_acc / float(n_samples)
         g_fit = fit_c_half_and_gamma(g_h_bins, g_geom_i, fake_counts, c_grid=cg, level=level, min_rows=1)

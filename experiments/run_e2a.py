@@ -342,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     from sdpa_dynamics.stats import load_decision_rules
 
     gate_data = assert_phase0_gates_passed(
-        args.tier, args.gates_path, offline_smoke=args.offline_smoke
+        args.tier, args.gates_path, experiment="E2a"
     )
 
     tier = TIER_CONFIGS[args.tier]

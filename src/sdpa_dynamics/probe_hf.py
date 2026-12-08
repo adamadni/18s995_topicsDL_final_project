@@ -1190,8 +1190,9 @@ def _assert_all_finite(obj: Any, path: str = "root") -> None:
 
 
 # G13 legacy-only boundary: this function permits bf16/fp16, reads post-final-LayerNorm
-# outputs.hidden_states[-1], and exists strictly to reproduce pilot results (e.g., 4930 trace).
-# Never import or invoke from Phase 0 or E1-E4 pipelines.
+# outputs.hidden_states[-1], and is paired with probe_hf_model (which loads by branch name
+# rather than pinned SHA) strictly to reproduce pilot results (e.g., 4930 trace).
+# Never import or invoke from Phase 0 or E1-E4 pipelines, and do not re-export from __init__.
 def probe_loaded_model(
     model: PreTrainedModel,
     tokenizer: PreTrainedTokenizerBase,
@@ -1206,8 +1207,10 @@ def probe_loaded_model(
 ) -> dict[str, Any]:
     """Legacy pilot-only prompt-probing helper (permits bf16/fp16, reads post-final-LN hidden_states[-1]).
 
-    Exists only to reproduce committed pilot results (such as the 4930 trace). Do NOT upgrade
-    to float32-only or pre-LN capture, and never import from run_phase0_gates.py or run_e1..run_e4.
+    Exists only to reproduce committed pilot results (such as the 4930 trace) alongside
+    probe_hf_model (which loads by branch name rather than pinned SHA). Do NOT upgrade
+    to float32-only or pre-LN capture, do not re-export from sdpa_dynamics.__init__, and
+    never import from run_phase0_gates.py or run_e1..run_e4.
     """
     torch.set_num_threads(2)
     if not prompts:
@@ -1398,9 +1401,11 @@ def probe_loaded_model(
     return result
 
 
-# G13 legacy-only boundary: this function permits bf16/fp16, reads post-final-LayerNorm
+# G13 legacy-only boundary: this function permits bf16/fp16, loads HuggingFace checkpoints by
+# mutable branch/revision name (not checkpoint_shas.json pinned SHAs), reads post-final-LayerNorm
 # outputs.hidden_states[-1] via probe_loaded_model, and exists strictly to reproduce
-# pilot results (e.g., 4930 trace). Never import or invoke from Phase 0 or E1-E4 pipelines.
+# pilot results (e.g., 4930 trace). Never import or invoke from Phase 0 or E1-E4 pipelines,
+# and do not re-export from sdpa_dynamics.__init__.
 def probe_hf_model(
     model_id: str,
     prompts: list[str],
@@ -1411,10 +1416,12 @@ def probe_hf_model(
     ablate_bos: bool = False,
     prepend_bos: bool = True,
 ) -> dict[str, Any]:
-    """Legacy pilot-only HF loader/prober (permits bf16/fp16, reads post-final-LN hidden_states[-1]).
+    """Legacy pilot-only HF loader/prober (permits bf16/fp16, loads by branch name, reads post-final-LN hidden_states[-1]).
 
-    Exists only to reproduce committed pilot results (such as the 4930 trace). Do NOT upgrade
-    to float32-only or pre-LN capture, and never import from run_phase0_gates.py or run_e1..run_e4.
+    Exists only to reproduce committed pilot results (such as the 4930 trace); it intentionally
+    loads by branch/revision name rather than pinned SHAs. Do NOT upgrade to float32-only or
+    pre-LN capture, do not re-export from sdpa_dynamics.__init__, and never import from
+    run_phase0_gates.py or run_e1..run_e4.
     """
     torch.set_num_threads(2)
     if dtype not in _DTYPE_MAP:

@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     from sdpa_dynamics.stats import document_bootstrap_ci, load_decision_rules, ols_slope_with_bootstrap
 
     gate_data = assert_phase0_gates_passed(
-        args.tier, args.gates_path, offline_smoke=args.offline_smoke
+        args.tier, args.gates_path, experiment="E4"
     )
 
     tier = TIER_CONFIGS[args.tier]

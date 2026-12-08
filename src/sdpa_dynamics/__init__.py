@@ -67,8 +67,6 @@ from sdpa_dynamics.probe_hf import (
     extract_w_o_grams,
     get_layer_third_indices,
     load_hf_model_fp32,
-    probe_hf_model,
-    probe_loaded_model,
     resolve_device,
     verify_model_architecture,
 )
@@ -197,6 +195,4 @@ __all__ = [
     "verify_model_architecture",
     "calibrate_i6_control",
     "load_hf_model_fp32",
-    "probe_hf_model",
-    "probe_loaded_model",
 ]

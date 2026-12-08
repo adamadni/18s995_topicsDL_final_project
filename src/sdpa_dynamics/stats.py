@@ -622,7 +622,7 @@ def evaluate_d1_lags(
     non_sink_same_drop = bool(
         len(sink_heads) > 0
         and len(non_sink_heads) > 0
-        and frac_sink_final_v_drop > 0.0
+        and frac_non_sink_final_v_drop > 0.0
         and frac_non_sink_final_v_drop >= float(non_sink_relative_share_limit) * frac_sink_final_v_drop
     )
     frac_violators = float(n_falsifier_violators / max(1, len(sink_heads))) if sink_heads else 0.0

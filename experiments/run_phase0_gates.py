@@ -66,10 +66,11 @@ def evaluate_g1_verdict(g1_raw: dict[str, Any]) -> dict[str, Any]:
     g1_bos_inconclusive = bool(
         bos_defined and float(bos_delta["ci_low"]) <= 0.0 <= float(bos_delta["ci_high"])
     )
+    g1_text_undefined = bool(not text_defined)
     g1_bos_undefined = bool(not bos_defined)
 
-    if not text_defined:
-        g1_branch = "bos_undefined_halt_or_review"
+    if g1_text_undefined:
+        g1_branch = "text_undefined"
         recommended_gpu_runbook = "TEXT G1 interval is undefined; stop and review before running E1-E4."
     elif not g1_text_pass:
         g1_branch = "fail_in_text_use_route_only"
@@ -94,6 +95,7 @@ def evaluate_g1_verdict(g1_raw: dict[str, Any]) -> dict[str, Any]:
     return {
         "G1_decision_metric": "uncentered_erank_delta_c4_minus_c025",
         "G1_text_pass": g1_text_pass,
+        "G1_text_undefined": g1_text_undefined,
         "G1_bos_pass": g1_bos_pass,
         "G1_bos_reversal": g1_bos_reversal,
         "G1_bos_inconclusive": g1_bos_inconclusive,
@@ -101,6 +103,38 @@ def evaluate_g1_verdict(g1_raw: dict[str, Any]) -> dict[str, Any]:
         "G1_branch": g1_branch,
         "recommended_gpu_runbook": recommended_gpu_runbook,
     }
+
+
+def _write_raw_then_evaluate_verdicts(
+    out_path: Path,
+    results: dict[str, Any],
+    g0_models: list[str] | tuple[str, ...],
+) -> dict[str, Any]:
+    """Write RAW measurements to disk BEFORE evaluating final Gate G0/G1 verdicts."""
+    from _v2_common import utc_now_iso, write_json_atomic
+
+    results["raw_written_at_utc"] = utc_now_iso()
+    write_json_atomic(out_path, results)
+
+    g0_raw = results["gate_G0_raw"]
+    g0_pass = all(
+        g0_raw[m]["f1_to_f8"]["all_f1_to_f8_pass"]
+        and g0_raw[m]["conditions"]["TEXT"]["all_layers"]["checks"]["all_numeric_checks_pass"]
+        and g0_raw[m]["conditions"]["BOS"]["all_layers"]["checks"]["all_numeric_checks_pass"]
+        for m in g0_models
+    )
+    g1_verdict = evaluate_g1_verdict(results["gate_G1_raw"])
+
+    results["verdicts_evaluated_at_utc"] = utc_now_iso()
+    results["verdicts"] = {
+        "G0_pass": bool(g0_pass),
+        **g1_verdict,
+        "marin_role": results["marin_audit"]["role_classification"]["assigned_role"],
+        "marin_stop_trigger": results["marin_audit"]["role_classification"]["stop_trigger_contradicts_labels"],
+        "olmo2_included": results.get("olmo2_diagnostic", {}).get("include_olmo2_in_e2_to_e4", False),
+    }
+    write_json_atomic(out_path, results)
+    return results
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -813,8 +847,8 @@ def main(argv: list[str] | None = None) -> int:
         }
 
         # Run Gate G1 immediately while Pythia-160M is loaded in RAM!
-        # Centered-rank OLS slope over c in {0.25, 0.5, 1, 2, 4} decides G1;
-        # rank(4) - rank(0.25) and uncentered rank are logged as diagnostics only.
+        # Uncentered rank(4) - rank(0.25) (primary TEXT, BOS cross-check) decides G1;
+        # centered deltas and OLS slopes vs ln c are logged as diagnostics only.
         if m_id == "EleutherAI/pythia-160m":
             print(
                 f"[Phase0] Step 5: Running Gate G1 on {m_id} "
@@ -1000,30 +1034,124 @@ def main(argv: list[str] | None = None) -> int:
             in_file.unlink(missing_ok=True)
             out_file.unlink(missing_ok=True)
 
-    # Write RAW measurements to disk BEFORE evaluating final verdicts (Audit v2 §1)
-    results["raw_written_at_utc"] = utc_now_iso()
-    write_json_atomic(out_path, results)
-
-    # Evaluate final Gate G0 and Gate G1 verdicts
-    g0_pass = all(
-        g0_raw[m]["f1_to_f8"]["all_f1_to_f8_pass"]
-        and g0_raw[m]["conditions"]["TEXT"]["all_layers"]["checks"]["all_numeric_checks_pass"]
-        and g0_raw[m]["conditions"]["BOS"]["all_layers"]["checks"]["all_numeric_checks_pass"]
-        for m in g0_models
-    )
-    g1_verdict = evaluate_g1_verdict(results["gate_G1_raw"])
-
-    results["verdicts_evaluated_at_utc"] = utc_now_iso()
-    results["verdicts"] = {
-        "G0_pass": bool(g0_pass),
-        **g1_verdict,
-        "marin_role": results["marin_audit"]["role_classification"]["assigned_role"],
-        "marin_stop_trigger": results["marin_audit"]["role_classification"]["stop_trigger_contradicts_labels"],
-        "olmo2_included": results.get("olmo2_diagnostic", {}).get("include_olmo2_in_e2_to_e4", False),
-    }
-    write_json_atomic(out_path, results)
+    _write_raw_then_evaluate_verdicts(out_path, results, g0_models)
     print(f"[Phase0] Complete. Verdicts: {json.dumps(results['verdicts'], indent=2)}")
     return 0
+
+
+def _summarize_olmo2_diagnostic(
+    *,
+    olmo2_id: str,
+    commit_sha: str,
+    olmo2_main_cond: str,
+    first8_docs: list[dict[str, Any]],
+    olmo2_tok_lens: list[int],
+    eval_len: int,
+    olmo2_ref_8docs: dict[str, Any],
+    olmo2_conds: dict[str, Any],
+    finite_logits_ok: bool = True,
+    pilot_summary_path: Path | None = REPO_ROOT / "results" / "open_weights" / "summary.json",
+    pilot_rho_v_ref: float = 1.98,
+) -> dict[str, Any]:
+    """Build OLMo-2 diagnostic summary with BOS inclusion checks and measured rho_V vs pilot 1.98 diffs."""
+    pilot_summary_rho_v: float | None = None
+    if pilot_summary_path is not None and pilot_summary_path.exists():
+        try:
+            summary_data = json.loads(pilot_summary_path.read_text(encoding="utf-8"))
+            for row in summary_data.get("model_table", []):
+                if row.get("model_id") == olmo2_id or row.get("label") == "olmo2_1b_final":
+                    if row.get("mean_rho_v_sink") is not None:
+                        pilot_summary_rho_v = float(row["mean_rho_v_sink"])
+                        break
+            if pilot_summary_rho_v is None:
+                tax = (
+                    summary_data.get("headline_findings", {})
+                    .get("exp2c_depth_and_sinks", {})
+                    .get("general_sink_taxonomy", {})
+                    .get("olmo2_1b_final", {})
+                )
+                if tax.get("mean_rho_v_sink") is not None:
+                    pilot_summary_rho_v = float(tax["mean_rho_v_sink"])
+        except Exception:
+            pilot_summary_rho_v = None
+
+    # Owner Call #1: Phase 0 inclusion check is BOS identically across OLMo-2, Pythia-160M, and SmolLM2-135M,
+    # with TEXT logged alongside; OLMo-2's main_first_token (if ever included in E2-E4) is TEXT.
+    ref_bos = olmo2_ref_8docs["BOS"]
+    bos_sinks = [v["mean_sink_mass"] for v in ref_bos.values()]
+    bos_rhovs = [v["median_ov_value_ratio"] for v in ref_bos.values()]
+    o_sink_bos = float(olmo2_conds["BOS"]["mean_sink_mass"])
+    o_rhov_bos = float(olmo2_conds["BOS"]["median_ov_value_ratio"])
+    o_rhov_bos_mean = float(olmo2_conds["BOS"]["mean_ov_value_ratio"])
+    in_sink_bos = bool(min(bos_sinks) <= o_sink_bos <= max(bos_sinks))
+    in_rhov_bos = bool(min(bos_rhovs) <= o_rhov_bos <= max(bos_rhovs))
+
+    ref_text = olmo2_ref_8docs["TEXT"]
+    text_sinks = [v["mean_sink_mass"] for v in ref_text.values()]
+    text_rhovs = [v["median_ov_value_ratio"] for v in ref_text.values()]
+    o_rhov_text = float(olmo2_conds["TEXT"]["median_ov_value_ratio"])
+    o_rhov_text_mean = float(olmo2_conds["TEXT"]["mean_ov_value_ratio"])
+    in_sink_text = bool(min(text_sinks) <= float(olmo2_conds["TEXT"]["mean_sink_mass"]) <= max(text_sinks))
+    in_rhov_text = bool(min(text_rhovs) <= o_rhov_text <= max(text_rhovs))
+
+    ref_val = float(pilot_rho_v_ref)
+    diff_bos_median = float(o_rhov_bos - ref_val)
+    diff_bos_mean = float(o_rhov_bos_mean - ref_val)
+    diff_text_median = float(o_rhov_text - ref_val)
+    diff_text_mean = float(o_rhov_text_mean - ref_val)
+
+    return {
+        "model_id": olmo2_id,
+        "commit_sha": commit_sha,
+        "phase0_inclusion_condition": "BOS",
+        "main_first_token": olmo2_main_cond,
+        "subprocess_isolated": True,
+        "finite_logits_verified": finite_logits_ok,
+        "pilot_rho_v_reference": ref_val,
+        "pilot_summary_rho_v_sink": pilot_summary_rho_v,
+        "measured_rho_v_bos_median": o_rhov_bos,
+        "measured_rho_v_bos_mean": o_rhov_bos_mean,
+        "rho_v_bos_median_minus_pilot": diff_bos_median,
+        "rho_v_bos_mean_minus_pilot": diff_bos_mean,
+        "measured_rho_v_text_median": o_rhov_text,
+        "measured_rho_v_text_mean": o_rhov_text_mean,
+        "rho_v_text_median_minus_pilot": diff_text_median,
+        "rho_v_text_mean_minus_pilot": diff_text_mean,
+        "rho_v_vs_pilot_1_98": {
+            "pilot_reference": ref_val,
+            "pilot_summary_mean_rho_v_sink": pilot_summary_rho_v,
+            "bos_median": o_rhov_bos,
+            "bos_median_minus_pilot": diff_bos_median,
+            "bos_mean": o_rhov_bos_mean,
+            "bos_mean_minus_pilot": diff_bos_mean,
+            "text_median": o_rhov_text,
+            "text_median_minus_pilot": diff_text_median,
+            "text_mean": o_rhov_text_mean,
+            "text_mean_minus_pilot": diff_text_mean,
+            "bos_median_minus_pilot_summary": (
+                None if pilot_summary_rho_v is None else float(o_rhov_bos - pilot_summary_rho_v)
+            ),
+            "bos_mean_minus_pilot_summary": (
+                None if pilot_summary_rho_v is None else float(o_rhov_bos_mean - pilot_summary_rho_v)
+            ),
+        },
+        "n_docs": len(first8_docs),
+        "doc_ids": [d["doc_id"] for d in first8_docs],
+        "doc_token_lengths_olmo2": olmo2_tok_lens,
+        "all_docs_ge_eval_len": bool(all(tl >= eval_len for tl in olmo2_tok_lens)),
+        "descriptive_note": (
+            "Descriptive point-value check on first 8 pilot main natural docs under BOS identically across "
+            "OLMo-2, Pythia-160M, and SmolLM2-135M (no interval; comparing measured rho_V against pilot 1.98), "
+            "with TEXT logged alongside. OLMo-2's main_first_token if included in E2-E4 is TEXT."
+        ),
+        "matched_reference_by_condition": olmo2_ref_8docs,
+        "olmo2_conditions": olmo2_conds,
+        "sink_in_pythia_smollm2_range": in_sink_bos,
+        "ov_value_ratio_in_pythia_smollm2_range": in_rhov_bos,
+        "secondary_text_sink_in_range": in_sink_text,
+        "secondary_text_ov_value_ratio_in_range": in_rhov_text,
+        "include_olmo2_in_e2_to_e4": bool(in_sink_bos and in_rhov_bos),
+    }
 
 
 def _run_olmo2_worker(in_json: Path, out_json: Path, device_str: str = "auto") -> int:
@@ -1103,47 +1231,17 @@ def _run_olmo2_worker(in_json: Path, out_json: Path, device_str: str = "auto") -
     del o_harness, o_model, o_tok
     gc.collect()
 
-    # Owner Call #1: Phase 0 inclusion check is BOS identically across OLMo-2, Pythia-160M, and SmolLM2-135M,
-    # with TEXT logged alongside; OLMo-2's main_first_token (if ever included in E2-E4) is TEXT.
-    ref_bos = olmo2_ref_8docs["BOS"]
-    bos_sinks = [v["mean_sink_mass"] for v in ref_bos.values()]
-    bos_rhovs = [v["median_ov_value_ratio"] for v in ref_bos.values()]
-    o_sink_bos = olmo2_conds["BOS"]["mean_sink_mass"]
-    o_rhov_bos = olmo2_conds["BOS"]["median_ov_value_ratio"]
-    in_sink_bos = bool(min(bos_sinks) <= o_sink_bos <= max(bos_sinks))
-    in_rhov_bos = bool(min(bos_rhovs) <= o_rhov_bos <= max(bos_rhovs))
-
-    ref_text = olmo2_ref_8docs["TEXT"]
-    text_sinks = [v["mean_sink_mass"] for v in ref_text.values()]
-    text_rhovs = [v["median_ov_value_ratio"] for v in ref_text.values()]
-    in_sink_text = bool(min(text_sinks) <= olmo2_conds["TEXT"]["mean_sink_mass"] <= max(text_sinks))
-    in_rhov_text = bool(min(text_rhovs) <= olmo2_conds["TEXT"]["median_ov_value_ratio"] <= max(text_rhovs))
-
-    diag_result = {
-        "model_id": olmo2_id,
-        "commit_sha": commit_sha,
-        "phase0_inclusion_condition": "BOS",
-        "main_first_token": olmo2_main_cond,
-        "subprocess_isolated": True,
-        "finite_logits_verified": finite_logits_ok,
-        "pilot_rho_v_reference": 1.98,
-        "n_docs": len(first8_docs),
-        "doc_ids": [d["doc_id"] for d in first8_docs],
-        "doc_token_lengths_olmo2": olmo2_tok_lens,
-        "all_docs_ge_eval_len": True,
-        "descriptive_note": (
-            "Descriptive point-value check on first 8 pilot main natural docs under BOS identically across "
-            "OLMo-2, Pythia-160M, and SmolLM2-135M (no interval; re-deriving pilot rho_V = 1.98), with TEXT "
-            "logged alongside. OLMo-2's main_first_token if included in E2-E4 is TEXT."
-        ),
-        "matched_reference_by_condition": olmo2_ref_8docs,
-        "olmo2_conditions": olmo2_conds,
-        "sink_in_pythia_smollm2_range": in_sink_bos,
-        "ov_value_ratio_in_pythia_smollm2_range": in_rhov_bos,
-        "secondary_text_sink_in_range": in_sink_text,
-        "secondary_text_ov_value_ratio_in_range": in_rhov_text,
-        "include_olmo2_in_e2_to_e4": bool(in_sink_bos and in_rhov_bos),
-    }
+    diag_result = _summarize_olmo2_diagnostic(
+        olmo2_id=olmo2_id,
+        commit_sha=commit_sha,
+        olmo2_main_cond=olmo2_main_cond,
+        first8_docs=first8_docs,
+        olmo2_tok_lens=olmo2_tok_lens,
+        eval_len=eval_len,
+        olmo2_ref_8docs=olmo2_ref_8docs,
+        olmo2_conds=olmo2_conds,
+        finite_logits_ok=finite_logits_ok,
+    )
     write_json_atomic(out_json, diag_result)
     return 0
 

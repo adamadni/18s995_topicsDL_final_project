@@ -57,7 +57,9 @@ def main(argv: list[str] | None = None) -> int:
         run_discrete_sphere_sim,
     )
 
-    gate_data = assert_phase0_gates_passed(args.tier, args.gates_path)
+    gate_data = assert_phase0_gates_passed(
+        args.tier, args.gates_path, experiment="E1"
+    )
 
     out_dir: Path = args.output_dir
     out_json = out_dir / "e1_results.json"

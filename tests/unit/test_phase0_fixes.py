@@ -460,8 +460,15 @@ def test_g1_uncentered_rank_diff_decides_and_diagnostics_do_not_override() -> No
 
     # Undefined BOS interval -> halt/review cleanly instead of treating as pass
     v_undef = evaluate_g1_verdict(_raw((0.5, 1.5), None))
+    assert v_undef["G1_text_undefined"] is False
     assert v_undef["G1_bos_undefined"] is True
     assert v_undef["G1_branch"] == "bos_undefined_halt_or_review"
+
+    # Undefined TEXT interval -> explicitly labeled "text_undefined"
+    v_text_undef = evaluate_g1_verdict(_raw(None, (0.5, 1.5)))
+    assert v_text_undef["G1_text_undefined"] is True
+    assert v_text_undef["G1_text_pass"] is False
+    assert v_text_undef["G1_branch"] == "text_undefined"
 
 
 def test_f2_zero_leftover_hooks_and_impl_restored() -> None:
@@ -510,9 +517,10 @@ def test_p5_gates_overwrite_guard_and_smoke_filename(tmp_path) -> None:
 
 
 def test_g13_v2_pipelines_never_import_legacy_probers() -> None:
-    """G13: no module reachable from run_phase0_gates.py or run_e1..run_e4 imports legacy probe_hf_model/probe_loaded_model."""
+    """G13: no module reachable from Phase 0 / E1-E4 or package __init__ exposes probe_hf_model/probe_loaded_model."""
     import ast
     from pathlib import Path
+    import sdpa_dynamics
 
     repo_root = Path(__file__).resolve().parents[2]
     exp_dir = repo_root / "experiments"
@@ -522,6 +530,8 @@ def test_g13_v2_pipelines_never_import_legacy_probers() -> None:
     def _module_file(mod_name: str) -> Path | None:
         if mod_name == "_v2_common":
             return exp_dir / "_v2_common.py"
+        if mod_name == "sdpa_dynamics":
+            return src_pkg / "__init__.py"
         if mod_name.startswith("sdpa_dynamics."):
             sub = mod_name.split(".", 1)[1].replace(".", "/")
             cand = src_pkg / f"{sub}.py"
@@ -530,6 +540,7 @@ def test_g13_v2_pipelines_never_import_legacy_probers() -> None:
         return None
 
     entrypoints = [
+        src_pkg / "__init__.py",
         exp_dir / "run_phase0_gates.py",
         exp_dir / "run_e1.py",
         exp_dir / "run_e2a.py",
@@ -564,6 +575,10 @@ def test_g13_v2_pipelines_never_import_legacy_probers() -> None:
                     f"G13 violation: {path} references legacy identifier {node.id}"
                 )
 
+    for name in forbidden:
+        assert not hasattr(sdpa_dynamics, name), f"G13 violation: sdpa_dynamics re-exports {name}"
+        assert name not in sdpa_dynamics.__all__, f"G13 violation: {name} still in sdpa_dynamics.__all__"
+
 
 def test_exact_median_even_length_and_short_sequence_guard() -> None:
     """Verify exact true median for even-length content tokens and safe T <= start_row handling."""
@@ -588,3 +603,126 @@ def test_exact_median_even_length_and_short_sequence_guard() -> None:
     assert int(st["total_row_count"].sum()) == 0
 
 
+def test_olmo2_diagnostic_records_measured_rho_v_and_diff_vs_1_98() -> None:
+    """Item 4: OLMo-2 diagnostic records measured rho_V next to pilot 1.98 alongside exact differences."""
+    import sys
+    from pathlib import Path
+
+    exp_dir = str(Path(__file__).resolve().parents[2] / "experiments")
+    if exp_dir not in sys.path:
+        sys.path.insert(0, exp_dir)
+    import run_phase0_gates
+
+    olmo2_ref_8docs = {
+        "BOS": {
+            "EleutherAI/pythia-160m": {"mean_sink_mass": 0.25, "median_ov_value_ratio": 1.20},
+            "HuggingFaceTB/SmolLM2-135M": {"mean_sink_mass": 0.45, "median_ov_value_ratio": 2.10},
+        },
+        "TEXT": {
+            "EleutherAI/pythia-160m": {"mean_sink_mass": 0.15, "median_ov_value_ratio": 1.10},
+            "HuggingFaceTB/SmolLM2-135M": {"mean_sink_mass": 0.40, "median_ov_value_ratio": 1.90},
+        },
+    }
+    olmo2_conds = {
+        "BOS": {
+            "first_token_ids": [1, 2],
+            "mean_sink_mass": 0.30,
+            "median_ov_value_ratio": 1.72,
+            "mean_ov_value_ratio": 1.85,
+            "median_logit_spread": 4.0,
+        },
+        "TEXT": {
+            "first_token_ids": [3, 4],
+            "mean_sink_mass": 0.20,
+            "median_ov_value_ratio": 1.50,
+            "mean_ov_value_ratio": 1.60,
+            "median_logit_spread": 3.5,
+        },
+    }
+    diag = run_phase0_gates._summarize_olmo2_diagnostic(
+        olmo2_id="allenai/OLMo-2-0425-1B",
+        commit_sha="0" * 40,
+        olmo2_main_cond="TEXT",
+        first8_docs=[{"doc_id": f"d{i}"} for i in range(8)],
+        olmo2_tok_lens=[600] * 8,
+        eval_len=512,
+        olmo2_ref_8docs=olmo2_ref_8docs,
+        olmo2_conds=olmo2_conds,
+    )
+    assert diag["pilot_rho_v_reference"] == pytest.approx(1.98)
+    assert diag["pilot_summary_rho_v_sink"] == pytest.approx(1.9791534246244509)
+    assert diag["measured_rho_v_bos_median"] == pytest.approx(1.72)
+    assert diag["measured_rho_v_bos_mean"] == pytest.approx(1.85)
+    assert diag["rho_v_bos_median_minus_pilot"] == pytest.approx(1.72 - 1.98)
+    assert diag["rho_v_bos_mean_minus_pilot"] == pytest.approx(1.85 - 1.98)
+    assert diag["measured_rho_v_text_median"] == pytest.approx(1.50)
+    assert diag["measured_rho_v_text_mean"] == pytest.approx(1.60)
+    assert diag["rho_v_text_median_minus_pilot"] == pytest.approx(1.50 - 1.98)
+    assert diag["rho_v_text_mean_minus_pilot"] == pytest.approx(1.60 - 1.98)
+    cmp_blk = diag["rho_v_vs_pilot_1_98"]
+    assert cmp_blk["bos_median_minus_pilot"] == pytest.approx(1.72 - 1.98)
+    assert cmp_blk["bos_mean_minus_pilot"] == pytest.approx(1.85 - 1.98)
+    assert cmp_blk["bos_mean_minus_pilot_summary"] == pytest.approx(1.85 - 1.9791534246244509)
+    assert diag["include_olmo2_in_e2_to_e4"] is True
+
+
+def test_phase0_raw_numbers_written_before_verdict_evaluation(tmp_path, monkeypatch) -> None:
+    """Item 7: raw Phase 0 measurements must be written atomically to disk BEFORE verdict evaluation runs."""
+    import json
+    import sys
+    from pathlib import Path
+
+    exp_dir = str(Path(__file__).resolve().parents[2] / "experiments")
+    if exp_dir not in sys.path:
+        sys.path.insert(0, exp_dir)
+    import run_phase0_gates
+
+    out_path = tmp_path / "gates.json"
+    orig_eval = run_phase0_gates.evaluate_g1_verdict
+    disk_snapshots_at_eval: list[dict] = []
+
+    def _spy_eval(g1_raw):
+        assert out_path.exists(), "Raw Phase 0 file was not written before evaluate_g1_verdict ran"
+        on_disk = json.loads(out_path.read_text(encoding="utf-8"))
+        disk_snapshots_at_eval.append(on_disk)
+        return orig_eval(g1_raw)
+
+    monkeypatch.setattr(run_phase0_gates, "evaluate_g1_verdict", _spy_eval)
+
+    results = {
+        "metadata": {"tier": "pilot"},
+        "gate_G0_raw": {
+            "EleutherAI/pythia-160m": {
+                "f1_to_f8": {"all_f1_to_f8_pass": True},
+                "conditions": {
+                    "TEXT": {"all_layers": {"checks": {"all_numeric_checks_pass": True}}},
+                    "BOS": {"all_layers": {"checks": {"all_numeric_checks_pass": True}}},
+                },
+            }
+        },
+        "gate_G1_raw": {
+            "TEXT": {"uncentered_delta_c4_minus_c025": {"defined": True, "ci_low": 0.4, "ci_high": 1.2}},
+            "BOS": {"uncentered_delta_c4_minus_c025": {"defined": True, "ci_low": 0.2, "ci_high": 0.9}},
+        },
+        "marin_audit": {
+            "role_classification": {
+                "assigned_role": "capped_temperature_contrast",
+                "stop_trigger_contradicts_labels": False,
+            }
+        },
+        "olmo2_diagnostic": {"include_olmo2_in_e2_to_e4": False},
+    }
+
+    run_phase0_gates._write_raw_then_evaluate_verdicts(out_path, results, ("EleutherAI/pythia-160m",))
+
+    assert len(disk_snapshots_at_eval) == 1
+    pre = disk_snapshots_at_eval[0]
+    assert "raw_written_at_utc" in pre
+    assert "gate_G0_raw" in pre and "gate_G1_raw" in pre
+    assert "verdicts" not in pre
+    assert "verdicts_evaluated_at_utc" not in pre
+
+    final = json.loads(out_path.read_text(encoding="utf-8"))
+    assert "verdicts_evaluated_at_utc" in final
+    assert final["verdicts"]["G0_pass"] is True
+    assert final["verdicts"]["G1_branch"] == "pass_full_gpu_grid"

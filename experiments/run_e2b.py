@@ -169,7 +169,10 @@ def main(argv: list[str] | None = None) -> int:
     from sdpa_dynamics.stats import check_h1b_i6_same_change, document_bootstrap_ci, load_decision_rules
 
     gate_data = assert_phase0_gates_passed(
-        args.tier, args.gates_path, offline_smoke=args.offline_smoke
+        args.tier,
+        args.gates_path,
+        experiment="E2b",
+        route_only=args.route_only,
     )
 
     tier = TIER_CONFIGS[args.tier]
