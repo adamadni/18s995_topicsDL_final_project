@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 import numpy as np
 import torch
@@ -346,8 +346,8 @@ def run_discrete_sphere_sim(
 
         if l_idx == 0:
             st = compute_head_streaming_stats(
-                raw_logits=raw_logits.unsqueeze(0).unsqueeze(0).to(torch.float32),
-                attn_weights=attn.unsqueeze(0).unsqueeze(0).to(torch.float32),
+                raw_logits=raw_logits.unsqueeze(0).unsqueeze(0),
+                attn_weights=attn.unsqueeze(0).unsqueeze(0),
                 start_row=16 if cfg.n_tokens > 16 else 1,
                 compute_c_curve=compute_c_curve,
                 c_grid=c_grid,
@@ -360,8 +360,8 @@ def run_discrete_sphere_sim(
         else:
             # Fast layer summary without full c_curve
             st_l = compute_head_streaming_stats(
-                raw_logits=raw_logits.unsqueeze(0).unsqueeze(0).to(torch.float32),
-                attn_weights=attn.unsqueeze(0).unsqueeze(0).to(torch.float32),
+                raw_logits=raw_logits.unsqueeze(0).unsqueeze(0),
+                attn_weights=attn.unsqueeze(0).unsqueeze(0),
                 start_row=16 if cfg.n_tokens > 16 else 1,
                 compute_c_curve=False,
             )
@@ -417,26 +417,21 @@ def measure_discrete_sphere_gamma(
     max_rows_per_bin: Optional[int] = None,
     exclude_self_diag: bool = False,
 ) -> dict[str, Any]:
-    """Compute E1 theory gamma using the EXACT same c_half/gamma code as E2a, with adaptive c-grid.
+    """Compute E1 theory gamma using the EXACT same C_GRID_25 and c_half/gamma code as E2a (G11).
 
-    Automatically widens the c-grid if any retained bin is censored (so E1 never reports
-    a censored gamma at large d or small beta).
-
-    Note on ``exclude_self_diag``: in the standard ``Q = K = x`` sphere model (``exclude_self_diag=False``),
-    the self-key ``j = i`` has ``<x_i, x_i> = 1.0``, creating a built-in fixed-gap spike even for
-    ``uniform`` tokens. Setting ``exclude_self_diag=True`` uses ``metrics.py``'s ``include_a4_no_self``
-    curve over strictly past content keys ``j in 1..i-1`` (isolating off-diagonal scaling).
+    Starts from ``C_GRID_25`` (25 log-spaced points) and shifts multiplicatively if any retained
+    bin is censored so E1 uses the same 25-point grid spacing as real models without censoring.
     """
     base_beta = math.sqrt(float(dim))
-    c_lo, c_hi = 1.0 / 32.0, 32.0
     bins = make_log_position_bins(n_tokens, start=16, n_bins=12)
 
     fit_res: dict[str, Any] = {}
-    c_grid_used = np.geomspace(c_lo, c_hi, 41, dtype=np.float64)
+    scale_mult = 1.0
+    c_grid_used = C_GRID_25.copy()
     sampled_rows_ref: list[np.ndarray] = []
 
-    for _attempt in range(4):
-        c_grid_used = np.geomspace(c_lo, c_hi, 41, dtype=np.float64)
+    for _attempt in range(5):
+        c_grid_used = C_GRID_25 * scale_mult
         n_bins = len(bins)
         K = c_grid_used.size
         h_sum_all = np.zeros((n_bins, K), dtype=np.float64)
@@ -482,10 +477,14 @@ def measure_discrete_sphere_gamma(
         )
         if fit_res["n_censored_low"] == 0 and fit_res["n_censored_high"] == 0 and fit_res["defined"]:
             break
-        if fit_res["n_censored_low"] > 0:
-            c_lo /= 8.0
-        if fit_res["n_censored_high"] > 0:
-            c_hi *= 8.0
+        if fit_res["n_censored_high"] > 0 and fit_res["n_censored_low"] == 0:
+            scale_mult *= 4.0
+        elif fit_res["n_censored_low"] > 0 and fit_res["n_censored_high"] == 0:
+            scale_mult /= 4.0
+        else:
+            # Span both ends if somehow both are censored on 25 points
+            c_grid_used = np.geomspace(c_grid_used[0] / 4.0, c_grid_used[-1] * 4.0, len(C_GRID_25), dtype=np.float64)
+            scale_mult = float(c_grid_used[0] / C_GRID_25[0])
 
     return {
         "n_tokens": int(n_tokens),
@@ -493,6 +492,7 @@ def measure_discrete_sphere_gamma(
         "init_mode": init_mode,
         "exclude_self_diag": bool(exclude_self_diag),
         "base_beta": float(base_beta),
+        "c_grid_len": int(c_grid_used.size),
         "c_grid_range": [float(c_grid_used[0]), float(c_grid_used[-1])],
         "n_seeds": len(seeds),
         "sampled_rows_per_bin": [r.tolist() for r in sampled_rows_ref],

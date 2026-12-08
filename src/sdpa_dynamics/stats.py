@@ -445,98 +445,91 @@ def check_h1b_i6_same_change(
 
 
 @dataclass(frozen=True)
-class S1RuleConfig:
-    """Configurable S1 parameters (sink/head classification thresholds; pending final freeze)."""
+class HeadClassDisplayConfig:
+    """Display-only head classification thresholds from NEON_BUILD_SPEC / CORE_SCOPE (analyze continuous values)."""
 
     sink_mass_threshold: float = 0.3
     sink_dominated_threshold: float = 0.9
-    nop_value_ratio_threshold: float = 0.7
+    nop_value_ratio_threshold: float = 0.5
     positional_offset_share_threshold: float = 0.5
 
 
 @dataclass(frozen=True)
-class S2RuleConfig:
-    """Configurable S2 parameters (secondary-sink & D4 mechanical-null thresholds; pending final freeze)."""
+class H2RuleConfig:
+    """H2 decision parameters from CORE_SCOPE / NEON_BUILD_SPEC."""
 
-    d4_excess_supported_min: float = 0.0
-    d4_excess_falsified_max: float = -0.15
+    final_factor_of_c1: float = 2.0
+    median_censor_limit: float = 0.5
+
+
+@dataclass(frozen=True)
+class H3RuleConfig:
+    """H3 sink-ablation parameters from CORE_SCOPE / NEON_BUILD_SPEC."""
+
+    slope_ci_low_min: float = 0.0
+    b1_minus_b2_ci_low_min: float = 0.0
+    weak_sink_threshold: float = 0.1
+
+
+@dataclass(frozen=True)
+class D4RuleConfig:
+    """D4 mechanical-null concentration parameters from CORE_SCOPE / NEON_BUILD_SPEC."""
+
+    excess_supported_ci_low_min: float = 0.0
+    excess_falsified_ci_high_max: float = -0.15
     secondary_sink_topk: int = 5
 
 
 @dataclass(frozen=True)
-class S3RuleConfig:
-    """Configurable S3 parameters (H3 / sink-vs-content route thresholds; pending final freeze)."""
-
-    h3_slope_min: float = 0.0
-    h3_b1_minus_b2_min: float = 0.0
-    weak_sink_threshold: float = 0.1
-    route_dominance_ratio: float = 0.5
-
-
-@dataclass(frozen=True)
-class H2BimodalityRuleConfig:
-    """Configurable H2 convergence & bimodality parameters (pending final freeze)."""
-
-    method: str = "sarle_bimodality_coeff"
-    sarle_bc_threshold: float = 5.0 / 9.0
-    min_heads: int = 12
-    min_mode_separation_ln_c: float = 1.0
-    final_factor_of_c1: float = 2.0
-
-
-@dataclass(frozen=True)
 class D1RuleConfig:
-    """Configurable D1 order-of-events decision parameters (pending final freeze)."""
+    """D1 order-of-events & non-sink control parameters from CORE_SCOPE / G4."""
 
     v_thresh: float = 0.7
     s_thresh: float = 0.3
     falsifier_max_violator_frac: float = 0.25
     sign_test_alpha: float = 0.05
-    non_sink_max_v_drop_frac: float = 0.5
+    non_sink_relative_share_limit: float = 0.5
     sensitivity_v_thresh: tuple[float, ...] = (0.6, 0.8)
     sensitivity_s_thresh: tuple[float, ...] = (0.2, 0.4)
 
 
 @dataclass(frozen=True)
 class DecisionRuleConfig:
-    """Centralized configurable decision rules for S1, S2, S3, H2-bimodality, and D1.
+    """Centralized v6 CORE_SCOPE rule configuration (supports ``--rules-config <path.json>``)."""
 
-    All thresholds can be overridden via ``--rules-config <path.json>`` without code edits.
-    """
-
-    s1: S1RuleConfig = field(default_factory=S1RuleConfig)
-    s2: S2RuleConfig = field(default_factory=S2RuleConfig)
-    s3: S3RuleConfig = field(default_factory=S3RuleConfig)
-    h2_bimodality: H2BimodalityRuleConfig = field(default_factory=H2BimodalityRuleConfig)
+    head_display: HeadClassDisplayConfig = field(default_factory=HeadClassDisplayConfig)
+    h2: H2RuleConfig = field(default_factory=H2RuleConfig)
+    h3: H3RuleConfig = field(default_factory=H3RuleConfig)
     d1: D1RuleConfig = field(default_factory=D1RuleConfig)
-    status: str = "configurable_pending_freeze"
+    d4: D4RuleConfig = field(default_factory=D4RuleConfig)
+    status: str = "v6_core_scope"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "DecisionRuleConfig":
-        s1_raw = dict(data.get("s1", data.get("S1", {})))
-        s2_raw = dict(data.get("s2", data.get("S2", {})))
-        s3_raw = dict(data.get("s3", data.get("S3", {})))
-        h2_raw = dict(data.get("h2_bimodality", data.get("H2_bimodality", {})))
+        hd_raw = dict(data.get("head_display", {}))
+        h2_raw = dict(data.get("h2", data.get("H2", {})))
+        h3_raw = dict(data.get("h3", data.get("H3", {})))
         d1_raw = dict(data.get("d1", data.get("D1", {})))
+        d4_raw = dict(data.get("d4", data.get("D4", {})))
         if "sensitivity_v_thresh" in d1_raw:
             d1_raw["sensitivity_v_thresh"] = tuple(float(v) for v in d1_raw["sensitivity_v_thresh"])
         if "sensitivity_s_thresh" in d1_raw:
             d1_raw["sensitivity_s_thresh"] = tuple(float(v) for v in d1_raw["sensitivity_s_thresh"])
         return cls(
-            s1=S1RuleConfig(**s1_raw),
-            s2=S2RuleConfig(**s2_raw),
-            s3=S3RuleConfig(**s3_raw),
-            h2_bimodality=H2BimodalityRuleConfig(**h2_raw),
+            head_display=HeadClassDisplayConfig(**hd_raw),
+            h2=H2RuleConfig(**h2_raw),
+            h3=H3RuleConfig(**h3_raw),
             d1=D1RuleConfig(**d1_raw),
-            status=str(data.get("status", "configurable_pending_freeze")),
+            d4=D4RuleConfig(**d4_raw),
+            status=str(data.get("status", "v6_core_scope")),
         )
 
 
 def load_decision_rules(path: str | Path | None = None) -> DecisionRuleConfig:
-    """Load a ``DecisionRuleConfig`` from an optional JSON file, falling back to defaults."""
+    """Load a ``DecisionRuleConfig`` from an optional JSON file, falling back to v6 defaults."""
     if path is None:
         return DecisionRuleConfig()
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -545,85 +538,127 @@ def load_decision_rules(path: str | Path | None = None) -> DecisionRuleConfig:
     return DecisionRuleConfig.from_dict(raw)
 
 
-def check_h2_bimodality(
-    ln_c_half_values: Sequence[float] | np.ndarray,
-    cfg: H2BimodalityRuleConfig | None = None,
+def evaluate_d1_lags(
+    steps: Sequence[int],
+    sink_traj: np.ndarray,
+    rho_v_traj: np.ndarray,
+    *,
+    v_thresh: float = 0.7,
+    s_thresh: float = 0.3,
+    falsifier_max_violator_frac: float = 0.25,
+    sign_test_alpha: float = 0.05,
+    non_sink_relative_share_limit: float = 0.5,
 ) -> dict[str, Any]:
-    """Configurable H2 bimodality diagnostic over uncensored head ``ln(c_half)`` values.
+    """Evaluate D1 order-of-events lags (t_S - t_V), half-change lags, exact sign test, and G4 non-sink control.
 
-    Uses Sarle's bimodality coefficient ``BC = (skew^2 + 1) / (excess_kurtosis + 3 * (n-1)^2 / ((n-2)*(n-3)))``
-    plus a 1D 2-means split separation check when ``method == 'sarle_bimodality_coeff'``.
-    Returns ``is_bimodal`` and optional lower/upper group medians; all thresholds come from ``cfg``.
+    Per CORE_SCOPE §5 D1 (G4):
+    - Sink heads: final sink_mass > s_thresh; non-sink heads: final sink_mass <= s_thresh.
+    - 'Same drop' falsifier checks final checkpoint rho_V < v_thresh shares:
+      ``non_sink_same_drop`` holds when ``frac_non_sink_final_v_drop >= non_sink_relative_share_limit * frac_sink_final_v_drop``.
+    - D1 is falsified if ``frac_violators > falsifier_max_violator_frac`` OR ``non_sink_same_drop``.
+    - D1 holds if not falsified and non-tied lags have > 50% positive with exact sign test p < sign_test_alpha.
     """
-    rule = cfg if cfg is not None else H2BimodalityRuleConfig()
-    vals = np.asarray(ln_c_half_values, dtype=np.float64)
-    vals = vals[np.isfinite(vals)]
-    n = int(vals.size)
-    if rule.method == "disabled" or n < max(4, int(rule.min_heads)):
-        return {
-            "defined": False,
-            "method": rule.method,
-            "n_heads": n,
-            "sarle_bc": None,
-            "mode_separation_ln_c": None,
-            "is_bimodal": False,
-            "group_low_median": None,
-            "group_high_median": None,
-            "rule_config": asdict(rule),
-        }
+    sink_arr = np.asarray(sink_traj, dtype=np.float64)
+    rho_v_arr = np.asarray(rho_v_traj, dtype=np.float64)
+    if sink_arr.shape != rho_v_arr.shape or sink_arr.ndim != 2:
+        raise ValueError(f"Trajectory shape mismatch: {sink_arr.shape} vs {rho_v_arr.shape}")
+    n_steps, n_heads = sink_arr.shape
+    if n_steps != len(steps) or n_steps == 0:
+        raise ValueError(f"steps length {len(steps)} does not match trajectory rows {n_steps}")
 
-    std = float(np.std(vals, ddof=0))
-    if std <= 1e-12:
-        return {
-            "defined": True,
-            "method": rule.method,
-            "n_heads": n,
-            "sarle_bc": 0.0,
-            "mode_separation_ln_c": 0.0,
-            "is_bimodal": False,
-            "group_low_median": float(np.median(vals)),
-            "group_high_median": float(np.median(vals)),
-            "rule_config": asdict(rule),
-        }
+    final_sink = sink_arr[-1]
+    final_rho_v = rho_v_arr[-1]
+    sink_heads = [h for h in range(n_heads) if float(final_sink[h]) > s_thresh]
+    non_sink_heads = [h for h in range(n_heads) if float(final_sink[h]) <= s_thresh]
 
-    skew = float(scipy_stats.skew(vals, bias=False))
-    ex_kurt = float(scipy_stats.kurtosis(vals, fisher=True, bias=False))
-    denom = ex_kurt + 3.0 * ((n - 1) ** 2) / ((n - 2) * (n - 3))
-    bc = float((skew * skew + 1.0) / denom) if denom > 1e-12 else 0.0
+    lags: list[float] = []
+    half_change_lags: list[float] = []
+    n_falsifier_violators = 0
+    n_multi_crossing = 0
+    per_head_records: list[dict[str, Any]] = []
 
-    # Deterministic 1D 2-means split to quantify mode separation and group medians
-    c_lo, c_hi = float(np.percentile(vals, 25)), float(np.percentile(vals, 75))
-    for _ in range(25):
-        mid = 0.5 * (c_lo + c_hi)
-        low_g = vals[vals <= mid]
-        high_g = vals[vals > mid]
-        if low_g.size == 0 or high_g.size == 0:
-            break
-        new_lo, new_hi = float(low_g.mean()), float(high_g.mean())
-        if abs(new_lo - c_lo) < 1e-9 and abs(new_hi - c_hi) < 1e-9:
-            break
-        c_lo, c_hi = new_lo, new_hi
+    for h in sink_heads:
+        s_curve = sink_arr[:, h]
+        v_curve = rho_v_arr[:, h]
+        s_crossings = [idx for idx in range(n_steps) if float(s_curve[idx]) > s_thresh]
+        v_crossings = [idx for idx in range(n_steps) if float(v_curve[idx]) < v_thresh]
+        above = s_curve > s_thresh
+        transitions = int(np.sum(above[1:] != above[:-1]))
+        if transitions > 1:
+            n_multi_crossing += 1
 
-    mid = 0.5 * (c_lo + c_hi)
-    low_g = vals[vals <= mid]
-    high_g = vals[vals > mid]
-    sep = float(abs(c_hi - c_lo))
-    is_bimodal = bool(
-        bc > float(rule.sarle_bc_threshold)
-        and sep >= float(rule.min_mode_separation_ln_c)
-        and low_g.size >= 2
-        and high_g.size >= 2
+        t_s = int(steps[s_crossings[0]]) if s_crossings else None
+        t_v = int(steps[v_crossings[0]]) if v_crossings else None
+        if s_crossings and float(v_curve[s_crossings[0]]) >= v_thresh:
+            n_falsifier_violators += 1
+
+        lag = float(t_s - t_v) if (t_s is not None and t_v is not None) else None
+        if lag is not None:
+            lags.append(lag)
+
+        s_mid = 0.5 * (float(s_curve[0]) + float(s_curve[-1]))
+        v_mid = 0.5 * (float(v_curve[0]) + float(v_curve[-1]))
+        s_half_idx = next((idx for idx in range(n_steps) if float(s_curve[idx]) >= s_mid), n_steps - 1)
+        v_half_idx = next((idx for idx in range(n_steps) if float(v_curve[idx]) <= v_mid), n_steps - 1)
+        hc_lag = float(steps[s_half_idx] - steps[v_half_idx])
+        half_change_lags.append(hc_lag)
+
+        per_head_records.append(
+            {
+                "head_flat": int(h),
+                "t_V": t_v,
+                "t_S": t_s,
+                "lag": lag,
+                "half_change_lag": hc_lag,
+                "rho_V_at_t_S": float(v_curve[s_crossings[0]]) if s_crossings else None,
+                "multi_crossing": bool(transitions > 1),
+            }
+        )
+
+    sink_final_v_drops = sum(1 for h in sink_heads if float(final_rho_v[h]) < v_thresh)
+    non_sink_final_v_drops = sum(1 for h in non_sink_heads if float(final_rho_v[h]) < v_thresh)
+    frac_sink_final_v_drop = float(sink_final_v_drops / max(1, len(sink_heads))) if sink_heads else 0.0
+    frac_non_sink_final_v_drop = float(non_sink_final_v_drops / max(1, len(non_sink_heads))) if non_sink_heads else 0.0
+    non_sink_same_drop = bool(
+        len(sink_heads) > 0
+        and len(non_sink_heads) > 0
+        and frac_sink_final_v_drop > 0.0
+        and frac_non_sink_final_v_drop >= float(non_sink_relative_share_limit) * frac_sink_final_v_drop
+    )
+    frac_violators = float(n_falsifier_violators / max(1, len(sink_heads))) if sink_heads else 0.0
+
+    st_lag = exact_sign_test(lags)
+    st_hc = exact_sign_test(half_change_lags)
+    d1_falsified = bool(
+        (len(sink_heads) > 0 and frac_violators > float(falsifier_max_violator_frac))
+        or non_sink_same_drop
+    )
+    d1_supported = bool(
+        (not d1_falsified)
+        and len(sink_heads) > 0
+        and st_lag["frac_positive_non_tied"] is not None
+        and float(st_lag["frac_positive_non_tied"]) > 0.5
+        and float(st_lag["p_value"]) < float(sign_test_alpha)
     )
     return {
-        "defined": True,
-        "method": rule.method,
-        "n_heads": n,
-        "sarle_bc": bc,
-        "mode_separation_ln_c": sep,
-        "is_bimodal": is_bimodal,
-        "group_low_n": int(low_g.size),
-        "group_high_n": int(high_g.size),
-        "group_low_median": float(np.median(low_g)) if low_g.size else None,
-        "group_high_median": float(np.median(high_g)) if high_g.size else None,
-        "rule_config": asdict(rule),
+        "v_thresh": float(v_thresh),
+        "s_thresh": float(s_thresh),
+        "falsifier_max_violator_frac": float(falsifier_max_violator_frac),
+        "sign_test_alpha": float(sign_test_alpha),
+        "non_sink_relative_share_limit": float(non_sink_relative_share_limit),
+        "n_sink_heads": len(sink_heads),
+        "n_non_sink_heads": len(non_sink_heads),
+        "n_multi_crossing_heads": int(n_multi_crossing),
+        "n_falsifier_violators": int(n_falsifier_violators),
+        "frac_violators": frac_violators,
+        "frac_sink_final_v_drop": frac_sink_final_v_drop,
+        "frac_non_sink_final_v_drop": frac_non_sink_final_v_drop,
+        "non_sink_same_drop": non_sink_same_drop,
+        "median_lag_steps": float(np.median(lags)) if lags else None,
+        "median_half_change_lag_steps": float(np.median(half_change_lags)) if half_change_lags else None,
+        "sign_test_lag": st_lag,
+        "sign_test_half_change": st_hc,
+        "d1_falsified": d1_falsified,
+        "d1_supported": d1_supported,
+        "per_head": per_head_records,
     }

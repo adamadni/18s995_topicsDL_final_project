@@ -28,7 +28,7 @@ DEFAULT_E4_MODELS: tuple[str, ...] = (
     "EleutherAI/pythia-160m",
     "HuggingFaceTB/SmolLM2-135M",
     "marin-community/delphi-2e19-157Mparams-25.8Btokens",
-    "gpt2",
+    "openai-community/gpt2",
 )
 B3_B5_MODELS: tuple[str, ...] = (
     "EleutherAI/pythia-160m",
@@ -37,15 +37,16 @@ B3_B5_MODELS: tuple[str, ...] = (
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run Neon Build Spec E4 (tests H3 & D4).")
+    parser = argparse.ArgumentParser(description="Run Aligned v6 E4 (tests H3 & D4).")
     parser.add_argument("--tier", choices=("smoke", "pilot", "full"), default="full")
     parser.add_argument("--models", nargs="+", default=list(DEFAULT_E4_MODELS))
     parser.add_argument("--device", default="auto")
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--manifest-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/e4"))
+    parser.add_argument("--gates-path", type=Path, default=Path("results/phase0/gates.json"))
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding S1/S2/S3/H2/D1 thresholds.")
+    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding head_display/H2/H3/D1/D4 thresholds.")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--offline-smoke", action="store_true")
     return parser.parse_args(argv)
@@ -58,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     import torch
 
     from _v2_common import (
+        assert_phase0_gates_passed,
         build_offline_smoke_model_and_tokenizer,
         get_git_commit,
         make_offline_smoke_docs,
@@ -70,6 +72,8 @@ def main(argv: list[str] | None = None) -> int:
         TIER_CONFIGS,
         build_left_truncation_inputs,
         build_or_load_pile_manifest,
+        canonicalize_model_id,
+        resolve_pinned_revision,
         select_split_docs,
         validate_eval_context_length,
     )
@@ -82,6 +86,10 @@ def main(argv: list[str] | None = None) -> int:
         resolve_device,
     )
     from sdpa_dynamics.stats import document_bootstrap_ci, load_decision_rules, ols_slope_with_bootstrap
+
+    gate_data = assert_phase0_gates_passed(
+        args.tier, args.gates_path, offline_smoke=args.offline_smoke
+    )
 
     tier = TIER_CONFIGS[args.tier]
     dev = resolve_device(args.device)
@@ -98,7 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     n_boot = 1000 if tier.n_main >= 16 else 200
     summary_models: list[dict[str, Any]] = []
 
-    for model_id in args.models:
+    for raw_model_id in args.models:
+        model_id = canonicalize_model_id(raw_model_id)
         spec = MODEL_SPECS.get(model_id)
         short = spec.short_name if spec else model_id.replace("/", "_")
         out_path = args.output_dir / f"e4_{short}.json"
@@ -111,9 +120,11 @@ def main(argv: list[str] | None = None) -> int:
         main_cond = spec.main_first_token if spec else "TEXT"
 
         if args.offline_smoke:
+            commit_sha = "offline-smoke"
             model, tok = build_offline_smoke_model_and_tokenizer(model_id, seed=args.seed)
         else:
-            model, tok = load_hf_model_fp32(model_id, attn_implementation="eager")
+            commit_sha = resolve_pinned_revision(model_id, "main")
+            model, tok = load_hf_model_fp32(model_id, revision="main", attn_implementation="eager")
 
         harness = HFProbeHarness(model, device=dev)
         last_l = harness.n_layers - 1
@@ -228,11 +239,11 @@ def main(argv: list[str] | None = None) -> int:
                 if not (
                     gap_boot["defined"]
                     and gap_boot["ci_low"] is not None
-                    and gap_boot["ci_low"] > float(rules.s3.h3_b1_minus_b2_min)
+                    and gap_boot["ci_low"] > float(rules.h3.b1_minus_b2_ci_low_min)
                 ):
                     b1_minus_b2_all_pos = False
 
-            # H3 slope of B1 rank loss per unit removed mass against ln(c) (configurable S3 rules)
+            # H3 slope of B1 rank loss per unit removed mass against ln(c)
             h3_slope = ols_slope_with_bootstrap(
                 np.log(np.asarray(c_grid, dtype=np.float64)),
                 np.column_stack(b1_norm_loss_cols),
@@ -242,25 +253,25 @@ def main(argv: list[str] | None = None) -> int:
             h3_slope_pos = bool(
                 h3_slope["defined"]
                 and h3_slope["ci_low"] is not None
-                and h3_slope["ci_low"] > float(rules.s3.h3_slope_min)
+                and h3_slope["ci_low"] > float(rules.h3.slope_ci_low_min)
             )
 
-            # D4 at c=1 (configurable S2 rules)
+            # D4 at c=1
             d4_ci = b1_vs_c[1.0]["concentration_excess_rel"]
             d4_supported = bool(
                 d4_ci["defined"]
                 and d4_ci["ci_low"] is not None
-                and d4_ci["ci_low"] > float(rules.s2.d4_excess_supported_min)
+                and d4_ci["ci_low"] > float(rules.d4.excess_supported_ci_low_min)
             )
             d4_falsified = bool(
                 d4_ci["defined"]
                 and d4_ci["ci_high"] is not None
-                and d4_ci["ci_high"] < float(rules.s2.d4_excess_falsified_max)
+                and d4_ci["ci_high"] < float(rules.d4.excess_falsified_ci_high_max)
             )
             weak_sink_c1 = bool(
                 b1_vs_c[1.0]["removed_sink_mass"]["defined"]
                 and b1_vs_c[1.0]["removed_sink_mass"]["estimate"] is not None
-                and float(b1_vs_c[1.0]["removed_sink_mass"]["estimate"]) < float(rules.s3.weak_sink_threshold)
+                and float(b1_vs_c[1.0]["removed_sink_mass"]["estimate"]) < float(rules.h3.weak_sink_threshold)
             )
 
             # B3, B4, B5 at c=1 on Pythia-160M and SmolLM2 (main condition)
@@ -291,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
                 non_sink_head_masks = {}
                 for l_i in range(harness.n_layers):
                     s_mean = base1["attn_stats"][l_i]["sink_mass"].mean(axis=0)
-                    mask = torch.as_tensor(s_mean > float(rules.s1.sink_mass_threshold), dtype=torch.bool)
+                    mask = torch.as_tensor(s_mean > float(rules.head_display.sink_mass_threshold), dtype=torch.bool)
                     sink_head_masks[l_i] = mask
                     non_sink_head_masks[l_i] = ~mask
 
@@ -304,7 +315,12 @@ def main(argv: list[str] | None = None) -> int:
                 ):
                     for ab_mode in ("B1", "B2"):
                         interv = ProbeIntervention(
-                            mode=ab_mode, c=1.0, layer_subset=lset, head_mask_per_layer=hmask, use_fast_path=False
+                            mode="B5",
+                            b5_base_ablation=ab_mode,
+                            c=1.0,
+                            layer_subset=lset,
+                            head_mask_per_layer=hmask,
+                            use_fast_path=False,
                         )
                         gm_ab = harness.estimate_global_means(h_in, intervention=interv, batch_size=args.batch_size, all_layers=False)
                         ab_pass = harness.run_pass(
@@ -353,7 +369,9 @@ def main(argv: list[str] | None = None) -> int:
             "experiment": "E4",
             "model_id": model_id,
             "revision": "main",
+            "commit_sha": commit_sha,
             "tier": args.tier,
+            "phase0_gates_checked": gate_data is not None,
             "n_docs": tier.n_main,
             "n_held_out": tier.n_held_out,
             "eval_length": eval_len,

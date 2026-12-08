@@ -66,6 +66,9 @@ def assert_model_float32(model: nn.Module) -> None:
     for name, p in model.named_parameters():
         if p.is_floating_point() and p.dtype != torch.float32:
             raise TypeError(f"F8 violation: parameter '{name}' has dtype {p.dtype}, expected float32")
+    for name, b in model.named_buffers():
+        if b.is_floating_point() and b.dtype != torch.float32:
+            raise TypeError(f"F8 violation: buffer '{name}' has dtype {b.dtype}, expected float32")
 
 
 def _repeat_kv(hidden_states: Tensor, n_rep: int) -> Tensor:
@@ -372,22 +375,33 @@ def verify_model_architecture(
 class ProbeIntervention:
     """Declarative specification for interventions I1–I6 and ablations B1–B5."""
 
-    mode: str = "none"  # none, I1, I2, I3, I4, I5, I6_mlp, I6_noise, B1, B2, B3, B4
+    mode: str = "none"  # none, I1, I2, I3, I4, I5, I6_mlp, I6_noise, B1, B2, B3, B4, B5
     c: float = 1.0
     layer_subset: Optional[set[int]] = None
     head_mask_per_layer: Optional[dict[int, Tensor]] = None  # bool mask (H,) of active heads
+    b5_base_ablation: str = "B1"  # For mode="B5": "B1" or "B2"
     mlp_scale: float = 1.0
     noise_sigma: float = 0.0
     seed: int = 42
     use_fast_path: bool = False
 
     def __post_init__(self) -> None:
-        valid = {"none", "I1", "I2", "I3", "I4", "I5", "I6_mlp", "I6_noise", "B1", "B2", "B3", "B4"}
+        valid = {"none", "I1", "I2", "I3", "I4", "I5", "I6_mlp", "I6_noise", "B1", "B2", "B3", "B4", "B5"}
         if self.mode not in valid:
             raise ValueError(f"Unknown intervention mode '{self.mode}'. Expected one of {sorted(valid)}")
         if not math.isfinite(self.c) or self.c <= 0.0:
             raise ValueError(f"c must be finite and > 0, got {self.c}")
-        if self.use_fast_path and self.mode in {"I3", "I4", "I5", "B1", "B2", "B3", "B4"}:
+        if not math.isfinite(self.mlp_scale) or self.mlp_scale < 0.0 or self.mlp_scale > 1.0:
+            raise ValueError(
+                f"W3/C10 violation: I6 mlp_scale attenuates only and must be in [0, 1], got {self.mlp_scale}"
+            )
+        if not math.isfinite(self.noise_sigma) or self.noise_sigma < 0.0 or self.noise_sigma > 10.0:
+            raise ValueError(f"noise_sigma must be in [0, 10.0], got {self.noise_sigma}")
+        if self.b5_base_ablation not in {"B1", "B2"}:
+            raise ValueError(f"b5_base_ablation must be 'B1' or 'B2', got '{self.b5_base_ablation}'")
+        if self.mode == "B5" and self.layer_subset is None and self.head_mask_per_layer is None:
+            raise ValueError("B5 requires layer_subset and/or head_mask_per_layer")
+        if self.use_fast_path and self.mode in {"I3", "I4", "I5", "B1", "B2", "B3", "B4", "B5"}:
             raise ValueError(f"mode='{self.mode}' requires eager path (use_fast_path=False)")
 
 
@@ -449,6 +463,9 @@ class HFProbeHarness:
     ) -> dict[str, Any]:
         """Run a full pass over ``prepared`` under ``intervention`` with streaming aggregation.
 
+        Note on I3/I4: when ``mode in ('I3', 'I4')``, ``attn_stats`` records pre-edit raw logit
+        spread/gap alongside post-edit ``content_entropy`` and ``sink_mass``.
+
         Args:
             prepared: Equal-length tokenized inputs (N, T) with explicit probe window & first token.
             intervention: ``ProbeIntervention`` configuring I1–I6 or B1–B5.
@@ -463,7 +480,7 @@ class HFProbeHarness:
         """
         assert_model_float32(self.model)
         use_fast = bool(intervention.use_fast_path and not collect_attn_stats and not compute_ov_ratios and not compute_mechanical_null and not capture_layer0_debug)
-        if use_fast and intervention.mode in {"I3", "I4", "I5", "B1", "B2", "B3", "B4"}:
+        if use_fast and intervention.mode in {"I3", "I4", "I5", "B1", "B2", "B3", "B4", "B5"}:
             use_fast = False
 
         N, T = prepared.input_ids.shape
@@ -520,8 +537,14 @@ class HFProbeHarness:
                 and self._is_layer_active(layer_idx, intervention)
                 and intervention.c != 1.0
             ):
-                # Scale post-QK-Norm & post-RoPE query vectors (Fix F3)
-                q_in = query * float(intervention.c)
+                # Scale post-QK-Norm & post-RoPE query vectors (Fix F3), respecting active head mask
+                active_h = self._active_head_mask(layer_idx, intervention, query.device)
+                scale_h = torch.where(
+                    active_h,
+                    torch.full((self.n_heads,), float(intervention.c), dtype=query.dtype, device=query.device),
+                    torch.ones((self.n_heads,), dtype=query.dtype, device=query.device),
+                ).view(1, self.n_heads, 1, 1)
+                q_in = query * scale_h
             return sdpa_stock_fn(
                 module,
                 q_in,
@@ -558,8 +581,10 @@ class HFProbeHarness:
             # Raw pre-mask logits in fp32 (Fix F1; strictly post-QK-Norm & post-RoPE F3)
             raw_logits_base = torch.matmul(query.float(), key_states.float().transpose(-2, -1)) * float(scaling)
 
-            # Construct causal additive mask
+            # Construct causal additive mask (equal-length zero-padding sequences -> transformers passes None)
             if attention_mask is not None:
+                if attention_mask.ndim != 4:
+                    raise AssertionError(f"Expected 4D additive causal attention_mask, got {tuple(attention_mask.shape)}")
                 causal_mask = attention_mask[:, :, :, : key_states.shape[-2]].float()
             else:
                 causal_mask = torch.triu(
@@ -570,47 +595,52 @@ class HFProbeHarness:
             active_layer = self._is_layer_active(layer_idx, intervention)
             active_heads = self._active_head_mask(layer_idx, intervention, raw_logits_base.device)
             mode = intervention.mode
+            eff_mode = intervention.b5_base_ablation if mode == "B5" else mode
             c_val = float(intervention.c)
 
-            # Effective raw logits for temperature scaling modes (I1, I2, I5, B1, B2)
-            apply_c_to_logits = active_layer and (mode in ("I1", "I2", "I5", "B1", "B2")) and (c_val != 1.0)
+            # Effective raw logits for temperature scaling modes (I1, I2, I5, B1, B2, B5)
+            apply_c_to_logits = active_layer and (eff_mode in ("I1", "I2", "I5", "B1", "B2")) and (c_val != 1.0)
             if apply_c_to_logits:
-                raw_logits_eff = raw_logits_base * c_val
+                scale_h = torch.where(
+                    active_heads,
+                    torch.full((self.n_heads,), c_val, dtype=torch.float32, device=raw_logits_base.device),
+                    torch.ones((self.n_heads,), dtype=torch.float32, device=raw_logits_base.device),
+                ).view(1, self.n_heads, 1, 1)
+                raw_logits_eff = raw_logits_base * scale_h
             else:
                 raw_logits_eff = raw_logits_base
 
             # Compute attention weights according to intervention / ablation
-            if active_layer and mode == "I3":
+            if active_layer and eff_mode == "I3":
                 # Content-only temperature: keep s_i from current layer's c=1 logits; sharpen content keys 1..i for i >= 16
                 attn_base = torch.softmax(raw_logits_base + causal_mask, dim=-1, dtype=torch.float32)
                 attn_weights = attn_base.clone()
                 if t_q > 16:
-                    s_i = attn_base[:, :, 16:, 0:1]  # (B, H, R, 1)
-                    # Content causal mask for rows 16..T-1, cols 1..T-1
-                    content_logits = raw_logits_base[:, :, 16:, 1:] * c_val
+                    s_i = attn_base[:, active_heads, 16:, 0:1]
+                    content_logits = raw_logits_base[:, active_heads, 16:, 1:] * c_val
                     content_mask = causal_mask[:, :, 16:, 1:]
                     p_content = torch.softmax(content_logits + content_mask, dim=-1, dtype=torch.float32)
-                    attn_weights[:, :, 16:, 0:1] = s_i
-                    attn_weights[:, :, 16:, 1:] = (1.0 - s_i) * p_content
-            elif active_layer and mode == "I4":
+                    attn_weights[:, active_heads, 16:, 0:1] = s_i
+                    attn_weights[:, active_heads, 16:, 1:] = (1.0 - s_i) * p_content
+            elif active_layer and eff_mode == "I4":
                 # Sink-only temperature: take s_i^(c) from scaled logits; keep unscaled content distribution for i >= 16
                 attn_base = torch.softmax(raw_logits_base + causal_mask, dim=-1, dtype=torch.float32)
                 attn_scaled = torch.softmax(raw_logits_base * c_val + causal_mask, dim=-1, dtype=torch.float32)
                 attn_weights = attn_base.clone()
                 if t_q > 16:
-                    s_i_c = attn_scaled[:, :, 16:, 0:1]
-                    content_logits_base = raw_logits_base[:, :, 16:, 1:]
+                    s_i_c = attn_scaled[:, active_heads, 16:, 0:1]
+                    content_logits_base = raw_logits_base[:, active_heads, 16:, 1:]
                     content_mask = causal_mask[:, :, 16:, 1:]
                     p_content_base = torch.softmax(content_logits_base + content_mask, dim=-1, dtype=torch.float32)
-                    attn_weights[:, :, 16:, 0:1] = s_i_c
-                    attn_weights[:, :, 16:, 1:] = (1.0 - s_i_c) * p_content_base
-            elif active_layer and mode == "B1":
+                    attn_weights[:, active_heads, 16:, 0:1] = s_i_c
+                    attn_weights[:, active_heads, 16:, 1:] = (1.0 - s_i_c) * p_content_base
+            elif active_layer and eff_mode == "B1":
                 # Mask position 0 for rows i >= 1 (row 0 untouched! Audit #7) and renormalize
                 masked_logits = (raw_logits_eff + causal_mask).clone()
                 if t_q > 1:
                     masked_logits[:, active_heads, 1:, 0] = float("-inf")
                 attn_weights = torch.softmax(masked_logits, dim=-1, dtype=torch.float32)
-            elif active_layer and mode == "B2":
+            elif active_layer and eff_mode == "B2":
                 # Zero position 0 attention weight for rows i >= 1 without renormalizing (row 0 untouched!)
                 attn_weights = torch.softmax(raw_logits_eff + causal_mask, dim=-1, dtype=torch.float32)
                 if t_q > 1:
@@ -1043,31 +1073,36 @@ def load_hf_model_fp32(
     revision: str = "main",
     attn_implementation: str = "eager",
 ) -> tuple[PreTrainedModel, PreTrainedTokenizerBase]:
-    """Load a HuggingFace causal LM strictly in fp32 eval mode (Fix F8)."""
-    tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+    """Load a HuggingFace causal LM strictly in fp32 eval mode by pinned commit SHA (F8, P3)."""
+    from sdpa_dynamics.data import canonicalize_model_id, resolve_pinned_revision
+
+    canon_id = canonicalize_model_id(model_id)
+    pinned_sha = resolve_pinned_revision(canon_id, revision)
+    tokenizer = AutoTokenizer.from_pretrained(canon_id, revision=pinned_sha)
     try:
         model = AutoModelForCausalLM.from_pretrained(
-            model_id,
-            revision=revision,
+            canon_id,
+            revision=pinned_sha,
             dtype=torch.float32,
             low_cpu_mem_usage=True,
             attn_implementation=attn_implementation,
         )
     except TypeError:
         model = AutoModelForCausalLM.from_pretrained(
-            model_id,
-            revision=revision,
+            canon_id,
+            revision=pinned_sha,
             torch_dtype=torch.float32,
             low_cpu_mem_usage=True,
             attn_implementation=attn_implementation,
         )
     model.eval()
+    model._pinned_commit_sha = pinned_sha  # type: ignore[attr-defined]
     assert_model_float32(model)
     return model, tokenizer
 
 
 # ---------------------------------------------------------------------------
-# Legacy-compatible helpers (with beta_eff_std REMOVED per Audit #3)
+# Legacy pilot-only helpers (G13: NEVER imported or called by Phase 0 / E1-E4)
 # ---------------------------------------------------------------------------
 
 
@@ -1154,6 +1189,9 @@ def _assert_all_finite(obj: Any, path: str = "root") -> None:
             _assert_all_finite(item, f"{path}[{idx}]")
 
 
+# G13 legacy-only boundary: this function permits bf16/fp16, reads post-final-LayerNorm
+# outputs.hidden_states[-1], and exists strictly to reproduce pilot results (e.g., 4930 trace).
+# Never import or invoke from Phase 0 or E1-E4 pipelines.
 def probe_loaded_model(
     model: PreTrainedModel,
     tokenizer: PreTrainedTokenizerBase,
@@ -1166,7 +1204,11 @@ def probe_loaded_model(
     revision: str = "main",
     dtype: str = "float32",
 ) -> dict[str, Any]:
-    """Legacy prompt-probing helper updated for F1 (raw content-key logit_spread_allrows / logit_gap_allrows)."""
+    """Legacy pilot-only prompt-probing helper (permits bf16/fp16, reads post-final-LN hidden_states[-1]).
+
+    Exists only to reproduce committed pilot results (such as the 4930 trace). Do NOT upgrade
+    to float32-only or pre-LN capture, and never import from run_phase0_gates.py or run_e1..run_e4.
+    """
     torch.set_num_threads(2)
     if not prompts:
         raise ValueError("prompts must be a non-empty list of strings.")
@@ -1356,6 +1398,9 @@ def probe_loaded_model(
     return result
 
 
+# G13 legacy-only boundary: this function permits bf16/fp16, reads post-final-LayerNorm
+# outputs.hidden_states[-1] via probe_loaded_model, and exists strictly to reproduce
+# pilot results (e.g., 4930 trace). Never import or invoke from Phase 0 or E1-E4 pipelines.
 def probe_hf_model(
     model_id: str,
     prompts: list[str],
@@ -1366,7 +1411,11 @@ def probe_hf_model(
     ablate_bos: bool = False,
     prepend_bos: bool = True,
 ) -> dict[str, Any]:
-    """Load a HuggingFace causal LM, extract legacy per-layer SDPA metrics, and release memory."""
+    """Legacy pilot-only HF loader/prober (permits bf16/fp16, reads post-final-LN hidden_states[-1]).
+
+    Exists only to reproduce committed pilot results (such as the 4930 trace). Do NOT upgrade
+    to float32-only or pre-LN capture, and never import from run_phase0_gates.py or run_e1..run_e4.
+    """
     torch.set_num_threads(2)
     if dtype not in _DTYPE_MAP:
         raise ValueError(

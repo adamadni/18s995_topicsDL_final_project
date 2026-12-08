@@ -251,7 +251,7 @@ def test_f6_centering_bias_vs_heldout_global_mean() -> None:
 
 
 def test_f7_probe_row_count_enforced_and_f8_fp32_enforced() -> None:
-    """F7: probe clustering enforces exact 128 rows; F8: harness rejects non-fp32 models."""
+    """F7: probe clustering enforces exact 128 rows; F8: harness rejects non-fp32 parameters & float buffers."""
     with pytest.raises(ValueError, match="F7 violation"):
         compute_probe_clustering(np.ones((1, 64, 16)), np.ones((1, 16)), expected_rows=128)
 
@@ -259,17 +259,33 @@ def test_f7_probe_row_count_enforced_and_f8_fp32_enforced() -> None:
     with pytest.raises(TypeError, match="F8 violation"):
         HFProbeHarness(m_bf16, device="cpu")
 
+    m_buf = _make_tiny_model("gpt_neox")
+    m_buf.register_buffer("bad_float_buf", torch.ones(4, dtype=torch.bfloat16))
+    with pytest.raises(TypeError, match="F8 violation: buffer"):
+        HFProbeHarness(m_buf, device="cpu")
+
 
 def test_pre_final_layernorm_block_capture_differs_from_hidden_states_minus1() -> None:
-    """Audit Good Choice: block hook captures pre-final-LN residual, NOT post-LN outputs.hidden_states[-1]."""
+    """Audit Good Choice: block hook captures pre-final-LN residual matching direct final block output (atol=1e-6)."""
     m = _make_tiny_model("gpt_neox", attn_impl="eager")
     # Make final layer norm weight distinctly scaled so pre-LN vs post-LN is unmistakable
     with torch.no_grad():
         m.gpt_neox.final_layer_norm.weight.fill_(7.5)
     prep = _make_prepared(seq_len=160, n_docs=1, cond="TEXT")
-    with torch.no_grad():
-        out_hf = m(input_ids=prep.input_ids, output_hidden_states=True, use_cache=False)
-        post_ln_last = out_hf.hidden_states[-1][:, prep.probe_start : prep.probe_end, :].cpu().numpy()
+
+    direct_captured: list[np.ndarray] = []
+
+    def _direct_block_hook(_mod, _inp, output):
+        hs = output[0] if isinstance(output, tuple) else output
+        direct_captured.append(hs[:, prep.probe_start : prep.probe_end, :].detach().cpu().numpy())
+
+    handle = m.gpt_neox.layers[-1].register_forward_hook(_direct_block_hook)
+    try:
+        with torch.no_grad():
+            out_hf = m(input_ids=prep.input_ids, output_hidden_states=True, use_cache=False)
+            post_ln_last = out_hf.hidden_states[-1][:, prep.probe_start : prep.probe_end, :].cpu().numpy()
+    finally:
+        handle.remove()
 
     harness = HFProbeHarness(m, device="cpu")
     res = harness.run_pass(
@@ -277,7 +293,9 @@ def test_pre_final_layernorm_block_capture_differs_from_hidden_states_minus1() -
         compute_ov_ratios=False, capture_probe_residuals=True, capture_all_layer_residuals=False,
     )
     pre_ln_last = res["probe_residuals"][harness.n_layers - 1]
-    # Pre-LN and post-LN (scaled by 7.5) must clearly differ
+    # Pre-LN matches direct final block output strictly, and differs from post-LN (scaled by 7.5)
+    assert len(direct_captured) == 1
+    np.testing.assert_allclose(pre_ln_last, direct_captured[0], atol=1e-6, rtol=1e-6)
     assert float(np.max(np.abs(pre_ln_last - post_ln_last))) > 1.0
 
 
@@ -364,8 +382,8 @@ def test_marin_style_qwen3_arch_audit_gains_and_llama3_rope() -> None:
     assert torch.isfinite(inv).all()
 
 
-def test_g1_centered_rank_ols_slope_decides_and_diagnostics_do_not_override() -> None:
-    """PREREG_CHANGES PRC-01: G1 decides strictly via centered-rank OLS slope over c in {0.25, 0.5, 1, 2, 4}."""
+def test_g1_uncentered_rank_diff_decides_and_diagnostics_do_not_override() -> None:
+    """Aligned v6 G1 (PROJECT_SCOPE §4): uncentered rank(4)-rank(0.25) decides; diagnostics never override."""
     import sys
     from pathlib import Path
 
@@ -376,35 +394,52 @@ def test_g1_centered_rank_ols_slope_decides_and_diagnostics_do_not_override() ->
 
     assert G1_C_GRID == (0.25, 0.5, 1.0, 2.0, 4.0)
 
-    def _raw(text_ci: tuple[float, float], bos_ci: tuple[float, float]) -> dict:
+    def _raw(
+        text_ci: tuple[float, float] | None,
+        bos_ci: tuple[float, float] | None,
+    ) -> dict:
+        text_delta = (
+            {"defined": True, "estimate": 0.5 * sum(text_ci), "ci_low": text_ci[0], "ci_high": text_ci[1]}
+            if text_ci is not None
+            else {"defined": False, "estimate": None, "ci_low": None, "ci_high": None}
+        )
+        bos_delta = (
+            {"defined": True, "estimate": 0.5 * sum(bos_ci), "ci_low": bos_ci[0], "ci_high": bos_ci[1]}
+            if bos_ci is not None
+            else {"defined": False, "estimate": None, "ci_low": None, "ci_high": None}
+        )
         return {
             "TEXT": {
-                "centered_slope_vs_ln_c": {"defined": True, "slope": 0.5 * sum(text_ci), "ci_low": text_ci[0], "ci_high": text_ci[1]},
-                # Opposite-sign diagnostics must NEVER override centered_slope_vs_ln_c
+                "uncentered_delta_c4_minus_c025": text_delta,
+                # Opposite-sign centered/OLS diagnostics must NEVER override uncentered_delta_c4_minus_c025
                 "diagnostics": {
-                    "centered_delta_c4_minus_c025": {"estimate": -9.0, "ci_low": -10.0, "ci_high": -8.0},
+                    "centered_delta_c4_minus_c025": {"defined": True, "estimate": -9.0, "ci_low": -10.0, "ci_high": -8.0},
+                    "centered_slope_vs_ln_c": {"defined": True, "slope": -9.0, "ci_low": -10.0, "ci_high": -8.0},
                     "uncentered_slope_vs_ln_c": {"defined": True, "slope": -9.0, "ci_low": -10.0, "ci_high": -8.0},
-                    "uncentered_delta_c4_minus_c025": {"estimate": -9.0, "ci_low": -10.0, "ci_high": -8.0},
                 },
             },
             "BOS": {
-                "centered_slope_vs_ln_c": {"defined": True, "slope": 0.5 * sum(bos_ci), "ci_low": bos_ci[0], "ci_high": bos_ci[1]},
+                "uncentered_delta_c4_minus_c025": bos_delta,
                 "diagnostics": {
-                    "centered_delta_c4_minus_c025": {"estimate": 9.0, "ci_low": 8.0, "ci_high": 10.0},
+                    "centered_delta_c4_minus_c025": {"defined": True, "estimate": 9.0, "ci_low": 8.0, "ci_high": 10.0},
+                    "centered_slope_vs_ln_c": {"defined": True, "slope": 9.0, "ci_low": 8.0, "ci_high": 10.0},
                     "uncentered_slope_vs_ln_c": {"defined": True, "slope": 9.0, "ci_low": 8.0, "ci_high": 10.0},
-                    "uncentered_delta_c4_minus_c025": {"estimate": 9.0, "ci_low": 8.0, "ci_high": 10.0},
                 },
             },
         }
 
     # Pass in TEXT + positive BOS
     v_pass = evaluate_g1_verdict(_raw((0.5, 1.5), (0.2, 1.0)))
+    assert v_pass["G1_decision_metric"] == "uncentered_erank_delta_c4_minus_c025"
     assert v_pass["G1_text_pass"] is True
+    assert v_pass["G1_bos_pass"] is True
     assert v_pass["G1_bos_reversal"] is False
     assert v_pass["G1_bos_inconclusive"] is False
+    assert v_pass["G1_bos_undefined"] is False
     assert v_pass["G1_branch"] == "pass_full_gpu_grid"
+    assert "recommended_gpu_runbook" in v_pass
 
-    # Pass in TEXT + BOS inconclusive (CI spans 0) -> proceed on pass branch
+    # Pass in TEXT + BOS inconclusive (CI spans 0) -> proceed on pass branch, logged explicitly
     v_inc = evaluate_g1_verdict(_raw((0.5, 1.5), (-0.2, 0.4)))
     assert v_inc["G1_text_pass"] is True
     assert v_inc["G1_bos_reversal"] is False
@@ -421,4 +456,135 @@ def test_g1_centered_rank_ols_slope_decides_and_diagnostics_do_not_override() ->
     v_fail = evaluate_g1_verdict(_raw((-0.1, 0.8), (0.5, 1.5)))
     assert v_fail["G1_text_pass"] is False
     assert v_fail["G1_branch"] == "fail_in_text_use_route_only"
+    assert "--route-only" in v_fail["recommended_gpu_runbook"]
+
+    # Undefined BOS interval -> halt/review cleanly instead of treating as pass
+    v_undef = evaluate_g1_verdict(_raw((0.5, 1.5), None))
+    assert v_undef["G1_bos_undefined"] is True
+    assert v_undef["G1_branch"] == "bos_undefined_halt_or_review"
+
+
+def test_f2_zero_leftover_hooks_and_impl_restored() -> None:
+    """F2/P11: HFProbeHarness cleans up every hook and restores _attn_implementation."""
+    m = _make_tiny_model("gpt_neox", attn_impl="eager")
+    prep = _make_prepared(seq_len=160, n_docs=1, cond="TEXT")
+    harness = HFProbeHarness(m, device="cpu")
+    orig_impl = m.config._attn_implementation
+
+    harness.run_pass(
+        prep,
+        ProbeIntervention(mode="I1", c=2.0, use_fast_path=False),
+        collect_attn_stats=True,
+        compute_c_curve=False,
+        compute_ov_ratios=False,
+        capture_probe_residuals=True,
+        capture_all_layer_residuals=False,
+    )
+    assert m.config._attn_implementation == orig_impl
+    leftover = sum(
+        len(mod._forward_hooks) + len(mod._forward_pre_hooks) + len(mod._backward_hooks)
+        for mod in m.modules()
+    )
+    assert leftover == 0
+
+
+def test_p5_gates_overwrite_guard_and_smoke_filename(tmp_path) -> None:
+    """P5: gates.json refuses overwrite without --overwrite and non-pilot tiers write gates_<tier>.json."""
+    import sys
+    from pathlib import Path
+
+    exp_dir = str(Path(__file__).resolve().parents[2] / "experiments")
+    if exp_dir not in sys.path:
+        sys.path.insert(0, exp_dir)
+    import run_phase0_gates
+
+    gates_file = tmp_path / "gates.json"
+    gates_file.write_text('{"verdicts": {"G0_pass": true}}', encoding="utf-8")
+    with pytest.raises(FileExistsError, match="Refusing to overwrite"):
+        run_phase0_gates.main(["--tier", "pilot", "--output-dir", str(tmp_path)])
+
+    smoke_file = tmp_path / "gates_smoke.json"
+    smoke_file.write_text('{"verdicts": {"G0_pass": true}}', encoding="utf-8")
+    with pytest.raises(FileExistsError, match="Refusing to overwrite"):
+        run_phase0_gates.main(["--tier", "smoke", "--output-dir", str(tmp_path)])
+
+
+def test_g13_v2_pipelines_never_import_legacy_probers() -> None:
+    """G13: no module reachable from run_phase0_gates.py or run_e1..run_e4 imports legacy probe_hf_model/probe_loaded_model."""
+    import ast
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    exp_dir = repo_root / "experiments"
+    src_pkg = repo_root / "src" / "sdpa_dynamics"
+    forbidden = {"probe_hf_model", "probe_loaded_model"}
+
+    def _module_file(mod_name: str) -> Path | None:
+        if mod_name == "_v2_common":
+            return exp_dir / "_v2_common.py"
+        if mod_name.startswith("sdpa_dynamics."):
+            sub = mod_name.split(".", 1)[1].replace(".", "/")
+            cand = src_pkg / f"{sub}.py"
+            if cand.exists():
+                return cand
+        return None
+
+    entrypoints = [
+        exp_dir / "run_phase0_gates.py",
+        exp_dir / "run_e1.py",
+        exp_dir / "run_e2a.py",
+        exp_dir / "run_e2b.py",
+        exp_dir / "run_e3.py",
+        exp_dir / "run_e4.py",
+    ]
+    visited: set[Path] = set()
+    queue = list(entrypoints)
+    while queue:
+        path = queue.pop(0).resolve()
+        if path in visited or not path.exists():
+            continue
+        visited.add(path)
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                for alias in node.names:
+                    assert alias.name not in forbidden, (
+                        f"G13 violation: {path} imports legacy {alias.name} from {node.module}"
+                    )
+                dep = _module_file(node.module)
+                if dep is not None:
+                    queue.append(dep)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    dep = _module_file(alias.name)
+                    if dep is not None:
+                        queue.append(dep)
+            elif isinstance(node, ast.Name) and path != src_pkg / "probe_hf.py":
+                assert node.id not in forbidden, (
+                    f"G13 violation: {path} references legacy identifier {node.id}"
+                )
+
+
+def test_exact_median_even_length_and_short_sequence_guard() -> None:
+    """Verify exact true median for even-length content tokens and safe T <= start_row handling."""
+    m = _make_tiny_model("gpt_neox")
+    grams = extract_w_o_grams(m, layer_idx=0)
+    H, d_h = grams.shape[0], grams.shape[1]
+    torch.manual_seed(21)
+    # T = 11 -> 10 content tokens j=1..10 (even count)
+    v = torch.randn((1, H, 11, d_h), dtype=torch.float64)
+    rho_v, med_ov = compute_ov_value_ratio(v, grams)
+    gv = torch.einsum("bhtd,hde->bhte", v, grams)
+    norms = torch.sqrt((gv * v).sum(dim=-1).clamp(min=0.0))
+    expected_med = np.median(norms[0, :, 1:].numpy(), axis=-1)
+    np.testing.assert_allclose(med_ov[0].numpy(), expected_med, rtol=1e-12, atol=1e-12)
+    assert torch.isfinite(rho_v).all()
+
+    # T=10 with start_row=16 must not raise on empty slice / clamp
+    raw = torch.randn((1, 2, 10, 10), dtype=torch.float32)
+    cm = torch.triu(torch.full((10, 10), float("-inf")), diagonal=1)
+    attn = torch.softmax(raw + cm, dim=-1)
+    st = compute_head_streaming_stats(raw, attn, start_row=16, compute_c_curve=False)
+    assert int(st["total_row_count"].sum()) == 0
+
 

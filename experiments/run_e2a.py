@@ -29,12 +29,12 @@ DEFAULT_E2A_MODELS: tuple[str, ...] = (
     "EleutherAI/pythia-410m",
     "HuggingFaceTB/SmolLM2-135M",
     "marin-community/delphi-2e19-157Mparams-25.8Btokens",
-    "gpt2",
+    "openai-community/gpt2",
 )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run Neon Build Spec E2a (tests H1a).")
+    parser = argparse.ArgumentParser(description="Run Aligned v6 E2a (tests H1a).")
     parser.add_argument("--tier", choices=("smoke", "pilot", "full"), default="full")
     parser.add_argument("--models", nargs="+", default=list(DEFAULT_E2A_MODELS))
     parser.add_argument("--domain", choices=("natural", "code"), default="natural")
@@ -43,8 +43,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-rows-per-bin", type=int, default=None)
     parser.add_argument("--manifest-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/e2a"))
+    parser.add_argument("--gates-path", type=Path, default=Path("results/phase0/gates.json"))
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding S1/S2/S3/H2/D1 thresholds.")
+    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding head_display/H2/H3/D1/D4 thresholds.")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--offline-smoke", action="store_true", help="Use tiny offline models for smoke tests.")
     return parser.parse_args(argv)
@@ -75,7 +76,7 @@ def _aggregate_e2a_pass(
     c_grid: Any,
     seed: int,
     mc_samples: int = 512,
-    mc_seeds: int = 5,
+    mc_seeds: int = 20,
     curve_key: str = "bin_h_sum",
     positional_share_thresh: float = 0.5,
     sink_dominated_thresh: float = 0.9,
@@ -316,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     import torch
 
     from _v2_common import (
+        assert_phase0_gates_passed,
         build_offline_smoke_model_and_tokenizer,
         get_git_commit,
         make_offline_smoke_docs,
@@ -330,12 +332,18 @@ def main(argv: list[str] | None = None) -> int:
         build_left_truncation_inputs,
         build_or_load_pile_manifest,
         build_synthetic_inputs,
+        canonicalize_model_id,
+        resolve_pinned_revision,
         select_split_docs,
         validate_eval_context_length,
     )
     from sdpa_dynamics.metrics import C_GRID_25, compute_finite_size_gamma_refs, fit_c_half_and_gamma
     from sdpa_dynamics.probe_hf import HFProbeHarness, ProbeIntervention, load_hf_model_fp32, resolve_device
     from sdpa_dynamics.stats import load_decision_rules
+
+    gate_data = assert_phase0_gates_passed(
+        args.tier, args.gates_path, offline_smoke=args.offline_smoke
+    )
 
     tier = TIER_CONFIGS[args.tier]
     dev = resolve_device(args.device)
@@ -354,10 +362,11 @@ def main(argv: list[str] | None = None) -> int:
     selected_docs = select_split_docs(docs, split=split_name, limit=n_docs)
 
     mc_samples = 64 if args.tier == "smoke" else 512
-    mc_seeds = 2 if args.tier == "smoke" else 5
+    mc_seeds = 2 if args.tier == "smoke" else 20
 
     summary_rows: list[dict[str, Any]] = []
-    for model_id in args.models:
+    for raw_model_id in args.models:
+        model_id = canonicalize_model_id(raw_model_id)
         spec = MODEL_SPECS.get(model_id)
         short = spec.short_name if spec else model_id.replace("/", "_")
         out_path = args.output_dir / f"e2a_{short}_{args.domain}.json"
@@ -370,9 +379,11 @@ def main(argv: list[str] | None = None) -> int:
         trunc_lens = tuple(t for t in tier.trunc_lengths if t <= eval_len)
 
         if args.offline_smoke:
+            commit_sha = "offline-smoke"
             model, tok = build_offline_smoke_model_and_tokenizer(model_id, seed=args.seed)
         else:
-            model, tok = load_hf_model_fp32(model_id, attn_implementation="eager")
+            commit_sha = resolve_pinned_revision(model_id, "main")
+            model, tok = load_hf_model_fp32(model_id, revision="main", attn_implementation="eager")
 
         harness = HFProbeHarness(model, device=dev)
         cond_results: dict[str, Any] = {}
@@ -402,8 +413,8 @@ def main(argv: list[str] | None = None) -> int:
                 seed=args.seed,
                 mc_samples=mc_samples,
                 mc_seeds=mc_seeds,
-                positional_share_thresh=rules.s1.positional_offset_share_threshold,
-                sink_dominated_thresh=rules.s1.sink_dominated_threshold,
+                positional_share_thresh=rules.head_display.positional_offset_share_threshold,
+                sink_dominated_thresh=rules.head_display.sink_dominated_threshold,
             )
 
             # A4 (no self) and A5 (total entropy) on main condition
@@ -414,8 +425,8 @@ def main(argv: list[str] | None = None) -> int:
                     for k, v in _aggregate_e2a_pass(
                         pass_out, tier.min_bin_rows, C_GRID_25, args.seed, mc_samples, mc_seeds,
                         curve_key="bin_h_no_self_sum",
-                        positional_share_thresh=rules.s1.positional_offset_share_threshold,
-                        sink_dominated_thresh=rules.s1.sink_dominated_threshold,
+                        positional_share_thresh=rules.head_display.positional_offset_share_threshold,
+                        sink_dominated_thresh=rules.head_display.sink_dominated_threshold,
                     ).items()
                     if k != "head_rows"
                 }
@@ -424,8 +435,8 @@ def main(argv: list[str] | None = None) -> int:
                     for k, v in _aggregate_e2a_pass(
                         pass_out, tier.min_bin_rows, C_GRID_25, args.seed, mc_samples, mc_seeds,
                         curve_key="bin_h_total_sum",
-                        positional_share_thresh=rules.s1.positional_offset_share_threshold,
-                        sink_dominated_thresh=rules.s1.sink_dominated_threshold,
+                        positional_share_thresh=rules.head_display.positional_offset_share_threshold,
+                        sink_dominated_thresh=rules.head_display.sink_dominated_threshold,
                     ).items()
                     if k != "head_rows"
                 }
@@ -544,7 +555,9 @@ def main(argv: list[str] | None = None) -> int:
             "experiment": "E2a",
             "model_id": model_id,
             "revision": "main",
+            "commit_sha": commit_sha,
             "tier": args.tier,
+            "phase0_gates_checked": gate_data is not None,
             "domain": args.domain,
             "exploratory": bool(args.domain != "natural"),
             "n_docs": n_docs,

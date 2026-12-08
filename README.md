@@ -15,9 +15,9 @@ Both **positive confirmations** and **clean negative results (falsifications)** 
 | **Exact causal anchoring, $\pm\xi_{\max}$ two-clustering & $\beta$ phase transition** | Positive Confirmation | **10/10** simulator regression tests passed (5-seed `float64`): causal `token0_drift = 0.0` (vs. `1.2249` bidir), `symmetric_pos` eigenvector alignment `0.9860`, $\beta$ sweeps `erank_non_bos` `1.005 → 14.86` and `H_attn` `2.549 → 6.39e-5`. | `results/theory_sim/summary.json` |
 | **$\beta$ universally controls attention sharpness & entropy** | Positive Confirmation | Inference $\beta$-scaling monotonically collapses entropy in Pythia, Marin, and SmolLM2; from-scratch $\beta$-sweep yields $\rho = -1.0000$ ($p = 1.40\times 10^{-24}$); across all 13 Suite 3 runs, $\rho = -0.9780$ ($p = 7.76\times 10^{-9}$). | `results/open_weights/exp2d_interventions.json`, `results/controlled_train/summary.json` |
 | **Mid-depth raw `erank_all` drops are a BOS massive-norm artifact** | Positive Confirmation | Scaling $\|h_0\|$ by $10^4\times$ collapses `erank_all` (`14.96 → 1.02`) with `0.0` change in `erank_non_bos`; in real LLMs, $r(\text{BOS norm ratio}, \text{eRank gap}) = +0.749$ to $+0.998$ across all 6 families. | `results/theory_sim/exp1d.json`, `results/open_weights/exp2c_depth_and_sinks.json` |
-| **Attention sinks & $\beta_{\mathrm{eff}}$ are decoupled from non-BOS residual clustering** | **Negative Result (Falsified)** | Real BOS sinks are **NOP sinks** (`44.2%–72.2%` NOP heads, $\rho_V \approx 0.25–0.31$). Layerwise $r(\mathrm{Sink}_1, \overline{\cos}_{\text{nb}})$ is weak/negative in **5/6** open-weight families; Suite 3B $\rho(\mathrm{Sink}_1, \overline{\cos}_{\text{nb}}) = -0.8929$ ($p = 0.0068$); Suite 3 $\rho(\beta_{\mathrm{eff}}, \mathrm{eRank}_{\text{nb}}) = +0.0604$ ($p = 0.8445$). | `results/open_weights/summary.json`, `results/controlled_train/summary.json` |
-| **Bounded $\beta_{\mathrm{eff}}$ + QK-Norm + AdamH does NOT prevent BOS NOP sinks (Marin vs. OLMo-2)** | **Negative Result (Falsified)** | **Marin Delphi-157M** (Pre-RMSNorm + QK-Norm + AdamH) bounds `beta_eff_std = 2.22` yet forms stronger BOS NOP sinks (`0.2929`, `44.2%` NOP) than Pythia-70M (`0.2703`, `30.8%`). **OLMo-2-1B** (Post-RMSNorm + QK-Norm) cuts BOS sinks to `0.0843` (`0.55%` NOP) but shifts mass to secondary non-BOS sinks (`0.4284`). | `results/open_weights/exp2a_pythia_vs_marin.json`, `results/open_weights/exp2b_olmo1_vs_olmo2.json` |
-| **Muon avoids logit explosion while doubling residual rank at small scale** | **Negative Result (Nuanced)** | Despite `3.57×` Frobenius growth on $W_Q$, Muon achieves `0.64×` QK spectral product and `0.62×` `beta_eff_max_logit` of AdamW, doubles `erank_non_bos` (`38.03` vs. `18.95`), and wins on validation loss (`1.9055` vs. `2.1234`). | `results/controlled_train/exp3a_optimizers.json` |
+| **Attention sinks & $\beta_{\mathrm{eff}}$ (pilot-only legacy metric; v2 uses `logit_spread` / `logit_gap`) are decoupled from non-BOS residual clustering** | **Negative Result (Falsified)** | Real BOS sinks are **NOP sinks** (`44.2%–72.2%` NOP heads, $\rho_V \approx 0.25–0.31$). Layerwise $r(\mathrm{Sink}_1, \overline{\cos}_{\text{nb}})$ is weak/negative in **5/6** open-weight families; Suite 3B $\rho(\mathrm{Sink}_1, \overline{\cos}_{\text{nb}}) = -0.8929$ ($p = 0.0068$); Suite 3 pilot $\rho(\beta_{\mathrm{eff}}, \mathrm{eRank}_{\text{nb}}) = +0.0604$ ($p = 0.8445$). | `results/open_weights/summary.json`, `results/controlled_train/summary.json` |
+| **Bounded $\beta_{\mathrm{eff}}$ (pilot legacy; v2: `logit_spread` / `logit_gap`) + QK-Norm + AdamH does NOT prevent BOS NOP sinks (Marin vs. OLMo-2)** | **Negative Result (Falsified)** | **Marin Delphi-157M** (Pre-RMSNorm + QK-Norm + AdamH) bounds pilot `beta_eff_std = 2.22` yet forms stronger BOS NOP sinks (`0.2929`, `44.2%` NOP) than Pythia-70M (`0.2703`, `30.8%`). **OLMo-2-1B** (Post-RMSNorm + QK-Norm) cuts BOS sinks to `0.0843` (`0.55%` NOP) but shifts mass to secondary non-BOS sinks (`0.4284`). | `results/open_weights/exp2a_pythia_vs_marin.json`, `results/open_weights/exp2b_olmo1_vs_olmo2.json` |
+| **Muon avoids logit explosion while doubling residual rank at small scale** | **Negative Result (Nuanced)** | Despite `3.57×` Frobenius growth on $W_Q$, Muon achieves `0.64×` QK spectral product and `0.62×` pilot `beta_eff_max_logit` (v2: `logit_gap`) of AdamW, doubles `erank_non_bos` (`38.03` vs. `18.95`), and wins on validation loss (`1.9055` vs. `2.1234`). | `results/controlled_train/exp3a_optimizers.json` |
 | **BOS value-norm suppression precedes dominant BOS sinks** | Positive Precursor | At 1.25M / 320 steps, general non-BOS sinks dominate (`0.50`) while `sink1 ≈ 0.047`, yet fixed BOS already induces strong value suppression (`rho_v_sink = 0.6639` vs. `0.9658` without BOS). | `results/controlled_train/exp3c_bos_ablation.json` |
 
 ---
@@ -39,7 +39,7 @@ Both **positive confirmations** and **clean negative results (falsifications)** 
 │   ├── research_directions.md           # Theory-vs-LLM gaps & 5 falsifiable directions
 │   └── experimental_report.md           # Full empirical synthesis across Suites 1–3
 ├── src/sdpa_dynamics/
-│   ├── metrics.py                       # Decoupled sink, NOP/Broadcast, beta_eff, eRank, W_OV metrics
+│   ├── metrics.py                       # Decoupled sink, NOP/Broadcast, v2 logit_spread/logit_gap (legacy pilot beta_eff), eRank, W_OV metrics
 │   ├── theory_sim.py                    # Causal & bidirectional SDPA dynamical-system simulator
 │   ├── models.py                        # Configurable TinyCausalTransformer (norm/QK-Norm/RoPE/beta)
 │   ├── optimizers.py                    # AdamW, SGD+momentum, Muon (Newton-Schulz), AdamH (Hyperball)
@@ -98,20 +98,20 @@ uv sync --index-url https://download.pytorch.org/whl/cpu --extra-index-url https
   uv run python experiments/run_controlled_train.py --output-dir results/controlled_train --fig-dir figures/controlled_train --seed 42 --resume
   ```
 
-### 3. Neon v2 Pre-Registered Pipeline (Phase 0 Gates & GPU Runbook)
+### 3. Aligned v6 Pre-Registered Pipeline (Phase 0 Gates & GPU Runbook)
 
 Full pre-registered scope and rule-change log:
-- **[Project Scope & Pre-Registered Protocol](docs/PROJECT_SCOPE.md)**
+- **[Project Scope & Pre-Registered Protocol (Aligned v6)](docs/PROJECT_SCOPE.md)**
 - **[Pre-Registration Change Log](docs/PREREG_CHANGES.md)**
 
-All v2 model runs enforce strict `fp32` (`HFProbeHarness`), documented training-context bounds (`validate_eval_context_length`), and configurable `S1`/`S2`/`S3`/`H2-bimodality`/`D1` decision rules via `--rules-config <rules.json>`.
+All v2 model runs enforce strict `fp32` (`HFProbeHarness`), documented training-context bounds (`validate_eval_context_length`), pinned 40-char checkpoint SHAs (`src/sdpa_dynamics/checkpoint_shas.json`), and configurable `head_display`/`H2`/`H3`/`D1`/`D4` decision rules via `--rules-config <rules.json>` (Phase 0 gates via `results/phase0/` must pass before non-smoke E1–E4 runs).
 
 ```bash
-# Phase 0 (Gates G0 & G1, Marin audit, matched first-8 OLMo-2 diagnostic, forensic 4930 trace)
+# Phase 0 (Gates G0 & G1, Marin audit, isolated-subprocess OLMo-2 diagnostic, forensic 4930 trace)
 # Run only after scope freeze is confirmed by the project owner:
 uv run python experiments/run_phase0_gates.py --device cpu --tier pilot --output-dir results/phase0
 
-# Full GPU Runbook (after Phase 0 G0 + G1 gate verdicts):
+# Full GPU Runbook (Tier A + optional Tier B, after Phase 0 G0 + G1 gate verdicts):
 uv run python experiments/run_e1.py --tier full --output-dir results/e1
 uv run python experiments/run_e2a.py --tier full --device cuda --batch-size 4 --domain natural --output-dir results/e2a --resume
 uv run python experiments/run_e2b.py --tier full --device cuda --batch-size 4 --domain natural --output-dir results/e2b --resume
@@ -119,7 +119,7 @@ uv run python experiments/run_e2b.py --tier full --device cuda --batch-size 4 --
 # uv run python experiments/run_e2b.py --tier full --device cuda --batch-size 4 --domain natural --route-only --output-dir results/e2b --resume
 uv run python experiments/run_e3.py --tier full --device cuda --batch-size 4 --output-dir results/e3 --resume
 uv run python experiments/run_e4.py --tier full --device cuda --batch-size 4 --output-dir results/e4 --resume
-uv run python experiments/make_v2_figures.py --results-root results --fig-dir figures/v2 --final
+uv run python experiments/make_v2_figures.py --results-dir results --output-dir figures/v2 --primary-model EleutherAI/pythia-160m --final
 uv run python experiments/verify_citations.py
 ```
 

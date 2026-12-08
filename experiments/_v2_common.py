@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from datetime import datetime, timezone
@@ -9,6 +10,43 @@ from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
+
+
+def file_sha256(path: Path) -> str:
+    """Return lowercase hex SHA-256 digest of ``path``."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def assert_phase0_gates_passed(
+    tier: str,
+    gates_path: Path = Path("results/phase0/gates.json"),
+    offline_smoke: bool = False,
+) -> Optional[dict[str, Any]]:
+    """Enforce G12: non-smoke runs require a passing Phase 0 gate record (G0_pass & valid G1_branch)."""
+    if tier == "smoke" or offline_smoke:
+        return None
+    if not gates_path.exists():
+        raise RuntimeError(
+            f"Phase 0 gates file not found at {gates_path}. "
+            f"Run experiments/run_phase0_gates.py and confirm scope freeze before running tier='{tier}'."
+        )
+    data = json.loads(gates_path.read_text(encoding="utf-8"))
+    meta_tier = data.get("metadata", {}).get("tier")
+    if meta_tier == "smoke":
+        raise RuntimeError(
+            f"Phase 0 gates file {gates_path} was generated at tier='smoke' and cannot authorize tier='{tier}'."
+        )
+    verdicts = data.get("verdicts", {})
+    if verdicts.get("G0_pass") is not True:
+        raise RuntimeError(
+            f"Phase 0 G0 failed in {gates_path} (G0_pass={verdicts.get('G0_pass')!r}); halting tier='{tier}'."
+        )
+    g1_branch = verdicts.get("G1_branch")
+    if g1_branch in (None, "", "bos_reversal_halt_owner_decision", "bos_undefined_halt_or_review"):
+        raise RuntimeError(
+            f"Phase 0 G1 branch in {gates_path} does not authorize E1-E4 (G1_branch={g1_branch!r}); halting tier='{tier}'."
+        )
+    return data
 
 
 def get_git_commit() -> str:

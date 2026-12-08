@@ -31,7 +31,7 @@ DEFAULT_E2B_I1_MODELS: tuple[str, ...] = (
     "EleutherAI/pythia-410m",
     "HuggingFaceTB/SmolLM2-135M",
     "marin-community/delphi-2e19-157Mparams-25.8Btokens",
-    "gpt2",
+    "openai-community/gpt2",
 )
 MAIN_ROUTE_MODELS: tuple[str, ...] = (
     "EleutherAI/pythia-160m",
@@ -40,7 +40,7 @@ MAIN_ROUTE_MODELS: tuple[str, ...] = (
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run Neon Build Spec E2b (tests H1b & H1c).")
+    parser = argparse.ArgumentParser(description="Run Aligned v6 E2b (tests H1b & H1c).")
     parser.add_argument("--tier", choices=("smoke", "pilot", "full"), default="full")
     parser.add_argument("--models", nargs="+", default=list(DEFAULT_E2B_I1_MODELS))
     parser.add_argument("--domain", choices=("natural", "code"), default="natural")
@@ -53,8 +53,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--manifest-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/e2b"))
+    parser.add_argument("--gates-path", type=Path, default=Path("results/phase0/gates.json"))
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding S1/S2/S3/H2/D1 thresholds.")
+    parser.add_argument("--rules-config", type=Path, default=None, help="Optional JSON overriding head_display/H2/H3/D1/D4 thresholds.")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--offline-smoke", action="store_true")
     return parser.parse_args(argv)
@@ -139,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     import torch
 
     from _v2_common import (
+        assert_phase0_gates_passed,
         build_offline_smoke_model_and_tokenizer,
         get_git_commit,
         make_offline_smoke_docs,
@@ -151,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         TIER_CONFIGS,
         build_left_truncation_inputs,
         build_or_load_pile_manifest,
+        canonicalize_model_id,
+        resolve_pinned_revision,
         select_split_docs,
         validate_eval_context_length,
     )
@@ -163,6 +167,10 @@ def main(argv: list[str] | None = None) -> int:
         resolve_device,
     )
     from sdpa_dynamics.stats import check_h1b_i6_same_change, document_bootstrap_ci, load_decision_rules
+
+    gate_data = assert_phase0_gates_passed(
+        args.tier, args.gates_path, offline_smoke=args.offline_smoke
+    )
 
     tier = TIER_CONFIGS[args.tier]
     dev = resolve_device(args.device)
@@ -182,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     models_to_run = list(MAIN_ROUTE_MODELS) if args.route_only else list(args.models)
     summary_models: list[dict[str, Any]] = []
 
-    for model_id in models_to_run:
+    for raw_model_id in models_to_run:
+        model_id = canonicalize_model_id(raw_model_id)
         spec = MODEL_SPECS.get(model_id)
         short = spec.short_name if spec else model_id.replace("/", "_")
         suffix = f"{short}_{args.domain}{'_route_only' if args.route_only else ''}"
@@ -198,9 +207,11 @@ def main(argv: list[str] | None = None) -> int:
         main_cond = spec.main_first_token if spec else "TEXT"
 
         if args.offline_smoke:
+            commit_sha = "offline-smoke"
             model, tok = build_offline_smoke_model_and_tokenizer(model_id, seed=args.seed)
         else:
-            model, tok = load_hf_model_fp32(model_id, attn_implementation="eager")
+            commit_sha = resolve_pinned_revision(model_id, "main")
+            model, tok = load_hf_model_fp32(model_id, revision="main", attn_implementation="eager")
 
         harness = HFProbeHarness(model, device=dev)
         table_rows: list[dict[str, Any]] = []
@@ -425,7 +436,9 @@ def main(argv: list[str] | None = None) -> int:
             "experiment": "E2b",
             "model_id": model_id,
             "revision": "main",
+            "commit_sha": commit_sha,
             "tier": args.tier,
+            "phase0_gates_checked": gate_data is not None,
             "domain": args.domain,
             "exploratory": bool(args.domain != "natural"),
             "route_only": bool(args.route_only),
