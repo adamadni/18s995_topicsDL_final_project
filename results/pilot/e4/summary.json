@@ -1,0 +1,45 @@
+{
+  "experiment": "E4",
+  "git_commit": "5e9addd0d22a6fdd547cc3b66564d8927114cb1b",
+  "models": [
+    {
+      "d4": {
+        "excess_concentration_at_c1": {
+          "alpha": 0.05,
+          "ci_high": 0.9941814458647469,
+          "ci_low": 0.025182213641792357,
+          "defined": true,
+          "estimate": 0.46904494831220966,
+          "n_docs": 32,
+          "n_resamples": 1000,
+          "n_valid_resamples": 1000,
+          "resampling_unit": "document"
+        },
+        "falsified": false,
+        "inconclusive": false,
+        "supported": true
+      },
+      "h3": {
+        "b1_minus_b2_above_zero_all_c": false,
+        "b1_per_unit_mass_slope_vs_ln_c": {
+          "ci_high": 1.914733742728877,
+          "ci_low": -2.2785401080290644,
+          "defined": true,
+          "intercept": -0.5610947081251014,
+          "n_docs": 32,
+          "n_points": 4,
+          "n_resamples": 1000,
+          "resampling_unit": "document",
+          "slope": -0.13836789598726257
+        },
+        "falsified": true,
+        "slope_positive_excludes_zero": false,
+        "supported": false
+      },
+      "model_id": "EleutherAI/pythia-160m"
+    }
+  ],
+  "n_docs": 32,
+  "tier": "pilot",
+  "timestamp": "2026-12-08T14:44:09Z"
+}
