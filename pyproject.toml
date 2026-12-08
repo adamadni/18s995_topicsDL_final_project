@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sdpa-dynamics"
+version = "0.1.0"
+description = "Mathematical theory vs. empirical dynamics of attention sinks, token clustering, and SDPA temperature"
+requires-python = ">=3.12"
+dependencies = [
+    "torch==2.15.0",
+    "transformers==5.26.0",
+    "safetensors>=0.4.5",
+    "huggingface-hub>=0.27.0",
+    "tokenizers>=0.21.0",
+    "datasets>=3.0.0",
+    "zstandard>=0.23.0",
+    "pyarrow>=18.0.0",
+    "numpy>=1.26.0",
+    "scipy>=1.13.0",
+    "matplotlib>=3.9.0",
+    "seaborn>=0.13.0",
+    "pandas>=2.2.0",
+    "einops>=0.8.0",
+    "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sdpa_dynamics"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

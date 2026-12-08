@@ -1,0 +1,872 @@
+{
+  "metadata": {
+    "suite": "controlled_train",
+    "experiment": "summary",
+    "mode": "full",
+    "timestamp": "2026-12-07T03:12:57Z",
+    "seed": 42,
+    "seeds": [
+      42
+    ],
+    "wall_clock_sec": 476.5631191979992,
+    "peak_rss_mb": 667.9921875,
+    "git_commit": "unknown",
+    "python_version": "3.12.16",
+    "torch_version": "2.15.0+cpu",
+    "torch_num_threads": 2,
+    "corpus": {
+      "source": "wikitext2_raw_v1_bytes",
+      "vocab_size": 256,
+      "train_tokens": 500000,
+      "val_tokens": 65536,
+      "bos_reserved_token_id": 0,
+      "token_min": 10,
+      "token_max": 239,
+      "cache_path": "/home/antigravity/.cache/sdpa_dynamics/wikitext2_bytes_tr500k_va64k.pt"
+    },
+    "config": {
+      "quick": false,
+      "n_layers": 6,
+      "d_model": 128,
+      "n_heads": 4,
+      "seq_len": 64,
+      "batch_size": 16,
+      "steps": 320,
+      "warmup_steps": 20,
+      "eval_interval": 40,
+      "eval_batches": 2,
+      "unique_runs": 13
+    }
+  },
+  "run_table": [
+    {
+      "run_id": "adamw_wd0.01",
+      "experiments": [
+        "exp3a",
+        "exp3b",
+        "exp3c"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.123448371887207,
+      "final_eval_ppl": 8.359915938872016,
+      "mean_sink1": 0.04707185021382234,
+      "max_layer_sink1": 0.0627955056032157,
+      "mean_general_sink_herfindahl": 0.05465656239041942,
+      "mean_secondary_sink_max_non_bos": 0.49941674286019705,
+      "mean_rho_v_sink": 0.6638769899910649,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 3.603053645792691,
+      "mean_beta_eff_max_logit": 16.710099270567298,
+      "mean_attn_entropy": 1.2418204403744613,
+      "mean_attn_entropy_non_bos": 1.2323994415515651,
+      "mean_erank_all": 19.18419396906711,
+      "mean_erank_non_bos": 18.950064942480353,
+      "mean_cosine_non_bos": 0.2967966707389111,
+      "mean_cosine_to_bos": 0.3894833330389204,
+      "max_layer_bos_norm_ratio": 1.0014126209615628,
+      "wq_frobenius_norm_ratio": 1.9437706259039056,
+      "qk_spectral_product_mean": 5.73395909837625
+    },
+    {
+      "run_id": "adamw_wd0.1",
+      "experiments": [
+        "exp3a"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.1,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.132940173149109,
+      "final_eval_ppl": 8.439644384220161,
+      "mean_sink1": 0.04493521949078997,
+      "max_layer_sink1": 0.06446243018212405,
+      "mean_general_sink_herfindahl": 0.05497172082042237,
+      "mean_secondary_sink_max_non_bos": 0.5051147617964876,
+      "mean_rho_v_sink": 0.6816555455223607,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 3.452383172596497,
+      "mean_beta_eff_max_logit": 16.40539707305531,
+      "mean_attn_entropy": 1.2711782758329828,
+      "mean_attn_entropy_non_bos": 1.2623893023784374,
+      "mean_erank_all": 19.513349709499476,
+      "mean_erank_non_bos": 19.244197677314137,
+      "mean_cosine_non_bos": 0.2861786275417882,
+      "mean_cosine_to_bos": 0.37731077642292243,
+      "max_layer_bos_norm_ratio": 1.0063548067205037,
+      "wq_frobenius_norm_ratio": 1.8776454634246436,
+      "qk_spectral_product_mean": 5.571491032821139
+    },
+    {
+      "run_id": "adamw_wd0.0",
+      "experiments": [
+        "exp3a"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.0,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1228978633880615,
+      "final_eval_ppl": 8.355315000639521,
+      "mean_sink1": 0.04783536815617966,
+      "max_layer_sink1": 0.06351222351699277,
+      "mean_general_sink_herfindahl": 0.05389739859721404,
+      "mean_secondary_sink_max_non_bos": 0.4951982601864718,
+      "mean_rho_v_sink": 0.6594156649073634,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 3.5739166055968936,
+      "mean_beta_eff_max_logit": 16.49377227574587,
+      "mean_attn_entropy": 1.2629117043064573,
+      "mean_attn_entropy_non_bos": 1.2529978533695247,
+      "mean_erank_all": 19.44834283817579,
+      "mean_erank_non_bos": 19.22441571818952,
+      "mean_cosine_non_bos": 0.28797023160879504,
+      "mean_cosine_to_bos": 0.37372446542545296,
+      "max_layer_bos_norm_ratio": 0.8693096111689278,
+      "wq_frobenius_norm_ratio": 1.9435954788383611,
+      "qk_spectral_product_mean": 5.761398062259647
+    },
+    {
+      "run_id": "sgd_m0.9",
+      "experiments": [
+        "exp3a"
+      ],
+      "optimizer": "sgd",
+      "lr": 0.15,
+      "weight_decay": 0.0,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.34701144695282,
+      "final_eval_ppl": 10.454279822430426,
+      "mean_sink1": 0.07350796298584981,
+      "max_layer_sink1": 0.07454106118791515,
+      "mean_general_sink_herfindahl": 0.019525404702823015,
+      "mean_secondary_sink_max_non_bos": 0.07228915329687126,
+      "mean_rho_v_sink": 0.8300641024067376,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 0.18641443353266554,
+      "mean_beta_eff_max_logit": 0.7663964025171784,
+      "mean_attn_entropy": 3.1221868958219936,
+      "mean_attn_entropy_non_bos": 3.106673080622603,
+      "mean_erank_all": 13.41035431077109,
+      "mean_erank_non_bos": 13.151689715310432,
+      "mean_cosine_non_bos": 0.3446003177494834,
+      "mean_cosine_to_bos": 0.4134920873679104,
+      "max_layer_bos_norm_ratio": 0.7658002328385549,
+      "wq_frobenius_norm_ratio": 1.0303020830510035,
+      "qk_spectral_product_mean": 0.43058533719468395
+    },
+    {
+      "run_id": "muon",
+      "experiments": [
+        "exp3a"
+      ],
+      "optimizer": "muon",
+      "lr": 0.02,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 1.9054591059684753,
+      "final_eval_ppl": 6.722493256042425,
+      "mean_sink1": 0.05850627290519684,
+      "max_layer_sink1": 0.06260971079657039,
+      "mean_general_sink_herfindahl": 0.0389624393814724,
+      "mean_secondary_sink_max_non_bos": 0.3878975697071086,
+      "mean_rho_v_sink": 0.7145464029804032,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 2.2269355344831294,
+      "mean_beta_eff_max_logit": 10.361160484763483,
+      "mean_attn_entropy": 1.8331689635165438,
+      "mean_attn_entropy_non_bos": 1.823940665999576,
+      "mean_erank_all": 38.599263950609355,
+      "mean_erank_non_bos": 38.03159055444854,
+      "mean_cosine_non_bos": 0.2839614679354229,
+      "mean_cosine_to_bos": 0.34202833953281836,
+      "max_layer_bos_norm_ratio": 1.8417862918038461,
+      "wq_frobenius_norm_ratio": 3.5687850907665712,
+      "qk_spectral_product_mean": 3.680276908128116
+    },
+    {
+      "run_id": "adamh",
+      "experiments": [
+        "exp3a"
+      ],
+      "optimizer": "adamh",
+      "lr": 0.01,
+      "weight_decay": 0.0,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1942453384399414,
+      "final_eval_ppl": 8.973226751687848,
+      "mean_sink1": 0.057368449126129234,
+      "max_layer_sink1": 0.06248959062419068,
+      "mean_general_sink_herfindahl": 0.028420779207596353,
+      "mean_secondary_sink_max_non_bos": 0.2379664261297394,
+      "mean_rho_v_sink": 0.5876161132734591,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 1.051644237007277,
+      "mean_beta_eff_max_logit": 5.959051455836743,
+      "mean_attn_entropy": 2.5407824884426184,
+      "mean_attn_entropy_non_bos": 2.524200349842847,
+      "mean_erank_all": 20.92999724567263,
+      "mean_erank_non_bos": 20.505395993860628,
+      "mean_cosine_non_bos": 0.2684219642060894,
+      "mean_cosine_to_bos": 0.325805126894136,
+      "max_layer_bos_norm_ratio": 1.3315823458466305,
+      "wq_frobenius_norm_ratio": 0.999999950195804,
+      "qk_spectral_product_mean": 1.4928475600971247
+    },
+    {
+      "run_id": "beta_0.25",
+      "experiments": [
+        "exp3b"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 0.25,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1723016500473022,
+      "final_eval_ppl": 8.778465762338183,
+      "mean_sink1": 0.05360692021328466,
+      "max_layer_sink1": 0.07301300281362619,
+      "mean_general_sink_herfindahl": 0.03671973277341181,
+      "mean_secondary_sink_max_non_bos": 0.3206468391153922,
+      "mean_rho_v_sink": 0.6884899691409373,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 1.787723867083178,
+      "mean_beta_eff_max_logit": 9.535935315303504,
+      "mean_attn_entropy": 2.0794516144656563,
+      "mean_attn_entropy_non_bos": 2.0682272016104273,
+      "mean_erank_all": 17.64775744951662,
+      "mean_erank_non_bos": 17.47281060916821,
+      "mean_cosine_non_bos": 0.28650760649548573,
+      "mean_cosine_to_bos": 0.39745224475376234,
+      "max_layer_bos_norm_ratio": 0.8932287281460931,
+      "wq_frobenius_norm_ratio": 2.3168744547530915,
+      "qk_spectral_product_mean": 11.949831506005012
+    },
+    {
+      "run_id": "beta_0.5",
+      "experiments": [
+        "exp3b"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 0.5,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1606786251068115,
+      "final_eval_ppl": 8.677024107303184,
+      "mean_sink1": 0.04810450881401886,
+      "max_layer_sink1": 0.06483038065559729,
+      "mean_general_sink_herfindahl": 0.04659348425757804,
+      "mean_secondary_sink_max_non_bos": 0.41342037914455415,
+      "mean_rho_v_sink": 0.8369327742328672,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 2.561657199877677,
+      "mean_beta_eff_max_logit": 12.966245380230248,
+      "mean_attn_entropy": 1.668099448559433,
+      "mean_attn_entropy_non_bos": 1.6568187177378348,
+      "mean_erank_all": 18.86990353055587,
+      "mean_erank_non_bos": 18.66622886376204,
+      "mean_cosine_non_bos": 0.28232304204373276,
+      "mean_cosine_to_bos": 0.32813336989882175,
+      "max_layer_bos_norm_ratio": 1.1052724343505245,
+      "wq_frobenius_norm_ratio": 2.1333206755682657,
+      "qk_spectral_product_mean": 8.70641913197424
+    },
+    {
+      "run_id": "beta_2.0",
+      "experiments": [
+        "exp3b"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 2.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1305545568466187,
+      "final_eval_ppl": 8.41953462760888,
+      "mean_sink1": 0.04919338760210143,
+      "max_layer_sink1": 0.07813458969676906,
+      "mean_general_sink_herfindahl": 0.060168754419765824,
+      "mean_secondary_sink_max_non_bos": 0.5443189056802938,
+      "mean_rho_v_sink": 0.7359239405152885,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 5.280087731128319,
+      "mean_beta_eff_max_logit": 24.651774005343515,
+      "mean_attn_entropy": 0.8967478122494282,
+      "mean_attn_entropy_non_bos": 0.8903218428031973,
+      "mean_erank_all": 19.752721930026052,
+      "mean_erank_non_bos": 19.527118258329946,
+      "mean_cosine_non_bos": 0.2786286680208003,
+      "mean_cosine_to_bos": 0.3652769653328855,
+      "max_layer_bos_norm_ratio": 1.2111290047790966,
+      "wq_frobenius_norm_ratio": 1.8163209900071304,
+      "qk_spectral_product_mean": 4.46500050824823
+    },
+    {
+      "run_id": "beta_4.0",
+      "experiments": [
+        "exp3b"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 4.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1639246940612793,
+      "final_eval_ppl": 8.705236090123476,
+      "mean_sink1": 0.041234452281040175,
+      "max_layer_sink1": 0.06303780935831553,
+      "mean_general_sink_herfindahl": 0.07353774241452381,
+      "mean_secondary_sink_max_non_bos": 0.6023121407985901,
+      "mean_rho_v_sink": 0.7641368710196668,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 14.038834679157974,
+      "mean_beta_eff_max_logit": 57.268208643731974,
+      "mean_attn_entropy": 0.4558740349836617,
+      "mean_attn_entropy_non_bos": 0.4534126973482671,
+      "mean_erank_all": 17.380592886853695,
+      "mean_erank_non_bos": 17.213501221361454,
+      "mean_cosine_non_bos": 0.34030728237400804,
+      "mean_cosine_to_bos": 0.44867588614166576,
+      "max_layer_bos_norm_ratio": 1.2479660783168631,
+      "wq_frobenius_norm_ratio": 1.8033332285556478,
+      "qk_spectral_product_mean": 4.745736874800808
+    },
+    {
+      "run_id": "pre_ln_qknorm",
+      "experiments": [
+        "exp3b"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": true,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.1391754150390625,
+      "final_eval_ppl": 8.492432009202185,
+      "mean_sink1": 0.054012429961736774,
+      "max_layer_sink1": 0.08111209251846141,
+      "mean_general_sink_herfindahl": 0.03801763477902192,
+      "mean_secondary_sink_max_non_bos": 0.3343249125472571,
+      "mean_rho_v_sink": 0.6162108560212359,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 1.9458558762830502,
+      "mean_beta_eff_max_logit": 6.740841994682948,
+      "mean_attn_entropy": 1.7706265027107493,
+      "mean_attn_entropy_non_bos": 1.7620993831750045,
+      "mean_erank_all": 19.96315494066313,
+      "mean_erank_non_bos": 19.75701551672857,
+      "mean_cosine_non_bos": 0.24376910770442403,
+      "mean_cosine_to_bos": 0.3219410843768372,
+      "max_layer_bos_norm_ratio": 1.7082903181852562,
+      "wq_frobenius_norm_ratio": 1.8215220424174647,
+      "qk_spectral_product_mean": 4.206143039305183
+    },
+    {
+      "run_id": "post_rmsnorm_qknorm",
+      "experiments": [
+        "exp3b"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "post_rmsnorm",
+      "qk_norm": true,
+      "beta_scale": 1.0,
+      "bos_enabled": true,
+      "final_eval_loss": 2.2263883352279663,
+      "final_eval_ppl": 9.266338662120415,
+      "mean_sink1": 0.06664096071232388,
+      "max_layer_sink1": 0.1426739237711515,
+      "mean_general_sink_herfindahl": 0.03640458716955396,
+      "mean_secondary_sink_max_non_bos": 0.27451830373012637,
+      "mean_rho_v_sink": 0.951977673880145,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.00390625,
+      "mean_beta_eff_std": 2.097144456850421,
+      "mean_beta_eff_max_logit": 6.322593632464607,
+      "mean_attn_entropy": 1.7797236652655435,
+      "mean_attn_entropy_non_bos": 1.7865237327253898,
+      "mean_erank_all": 16.496376829854643,
+      "mean_erank_non_bos": 16.229682807985675,
+      "mean_cosine_non_bos": 0.2079637799532729,
+      "mean_cosine_to_bos": 0.31841969967604455,
+      "max_layer_bos_norm_ratio": 1.1249456107906601,
+      "wq_frobenius_norm_ratio": 1.8780768384898379,
+      "qk_spectral_product_mean": 5.317211784928395
+    },
+    {
+      "run_id": "without_bos",
+      "experiments": [
+        "exp3c"
+      ],
+      "optimizer": "adamw",
+      "lr": 0.003,
+      "weight_decay": 0.01,
+      "norm_type": "pre_ln",
+      "qk_norm": false,
+      "beta_scale": 1.0,
+      "bos_enabled": false,
+      "final_eval_loss": 2.1787384748458862,
+      "final_eval_ppl": 8.835153457103491,
+      "mean_sink1": 0.047625488366058503,
+      "max_layer_sink1": 0.06007501437205146,
+      "mean_general_sink_herfindahl": 0.05200772934069215,
+      "mean_secondary_sink_max_non_bos": 0.493013738401217,
+      "mean_rho_v_sink": 0.9657743046591277,
+      "mean_frac_nop_heads": 0.0,
+      "mean_frac_broadcast_heads": 0.0,
+      "mean_beta_eff_std": 3.424207623180721,
+      "mean_beta_eff_max_logit": 16.60383294771115,
+      "mean_attn_entropy": 1.3092821252369646,
+      "mean_attn_entropy_non_bos": 1.302300429000159,
+      "mean_erank_all": 18.52259682622893,
+      "mean_erank_non_bos": 18.41617182915808,
+      "mean_cosine_non_bos": 0.25504825862761216,
+      "mean_cosine_to_bos": 0.2687356397228136,
+      "max_layer_bos_norm_ratio": 1.1171734695748325,
+      "wq_frobenius_norm_ratio": 1.9391535016946841,
+      "qk_spectral_product_mean": 5.99034923021761
+    }
+  ],
+  "experiments": {
+    "exp3a_optimizers": {
+      "hypotheses": {
+        "H3A_1_weight_decay": {
+          "supported": true,
+          "evidence": {
+            "wd0.0_wq_frob_ratio": 1.9435954788383611,
+            "wd0.1_wq_frob_ratio": 1.8776454634246436,
+            "wd0.0_beta_max": 16.49377227574587,
+            "wd0.1_beta_max": 16.40539707305531,
+            "wd0.0_sink1": 0.04783536815617966,
+            "wd0.1_sink1": 0.04493521949078997
+          }
+        },
+        "H3A_2_sgd_vs_adamw": {
+          "supported": true,
+          "evidence": {
+            "sgd_final_eval_loss": 2.34701144695282,
+            "adamw_final_eval_loss": 2.123448371887207,
+            "sink1_delta_final": 0.026436112772027474,
+            "channel_kurtosis_delta_final": 0.1660180373450828,
+            "bos_norm_ratio_delta_final": -0.25019240169484547,
+            "loss_matched_adamw_step": 120,
+            "loss_matched_adamw_eval_loss": 2.3336349725723267,
+            "sink1_delta_loss_matched": 0.02086994790269258,
+            "channel_kurtosis_delta_loss_matched": 0.37485090319695535
+          }
+        },
+        "H3A_3_muon_logit_growth": {
+          "supported": false,
+          "evidence": {
+            "beta_eff_max_logit_ratio": 0.6200537960306042,
+            "beta_eff_std_ratio": 0.6180689363544549,
+            "qk_spectral_product_ratio": 0.6418387095175306,
+            "attn_entropy_delta": 0.5913485231420825,
+            "sink1_delta": 0.011434422691374499,
+            "eval_loss_delta": -0.2179892659187317
+          }
+        },
+        "H3A_4_adamh_sphere": {
+          "supported": true,
+          "evidence": {
+            "wq_frobenius_norm_ratio": 0.999999950195804,
+            "wk_frobenius_norm_ratio": 0.9999999957384834,
+            "sphere_lock_error": 4.980419598954455e-08,
+            "beta_eff_max_logit_ratio": 0.35661376747969714,
+            "beta_eff_std_ratio": 0.2918758198994036,
+            "sink1_delta": 0.010296598912306894,
+            "rho_v_sink_adamh": 0.5876161132734591,
+            "rho_v_sink_adamw": 0.6638769899910649,
+            "erank_non_bos_delta": 1.555331051380275,
+            "eval_loss_delta": 0.07079696655273438,
+            "adamw_wd0.0_beta_eff_max_logit": 16.49377227574587
+          }
+        }
+      },
+      "comparisons": {
+        "weight_decay_sweep": [
+          {
+            "run_id": "adamw_wd0.0",
+            "weight_decay": 0.0,
+            "eval_loss": 2.1228978633880615,
+            "sink1_mean": 0.04783536815617966,
+            "max_layer_sink1": 0.06351222351699277,
+            "beta_eff_max_logit": 16.49377227574587,
+            "beta_eff_std": 3.5739166055968936,
+            "bos_norm_ratio": 0.8092389708190231,
+            "wq_frobenius_norm_ratio": 1.9435954788383611
+          },
+          {
+            "run_id": "adamw_wd0.01",
+            "weight_decay": 0.01,
+            "eval_loss": 2.123448371887207,
+            "sink1_mean": 0.04707185021382234,
+            "max_layer_sink1": 0.0627955056032157,
+            "beta_eff_max_logit": 16.710099270567298,
+            "beta_eff_std": 3.603053645792691,
+            "bos_norm_ratio": 0.935161087783506,
+            "wq_frobenius_norm_ratio": 1.9437706259039056
+          },
+          {
+            "run_id": "adamw_wd0.1",
+            "weight_decay": 0.1,
+            "eval_loss": 2.132940173149109,
+            "sink1_mean": 0.04493521949078997,
+            "max_layer_sink1": 0.06446243018212405,
+            "beta_eff_max_logit": 16.40539707305531,
+            "beta_eff_std": 3.452383172596497,
+            "bos_norm_ratio": 0.9570451221250713,
+            "wq_frobenius_norm_ratio": 1.8776454634246436
+          }
+        ],
+        "muon_vs_adamw": {
+          "beta_eff_max_logit_ratio": 0.6200537960306042,
+          "beta_eff_std_ratio": 0.6180689363544549,
+          "qk_spectral_product_ratio": 0.6418387095175306,
+          "attn_entropy_delta": 0.5913485231420825,
+          "sink1_delta": 0.011434422691374499,
+          "eval_loss_delta": -0.2179892659187317
+        },
+        "adamh_vs_adamw": {
+          "wq_frobenius_norm_ratio": 0.999999950195804,
+          "wk_frobenius_norm_ratio": 0.9999999957384834,
+          "sphere_lock_error": 4.980419598954455e-08,
+          "beta_eff_max_logit_ratio": 0.35661376747969714,
+          "beta_eff_std_ratio": 0.2918758198994036,
+          "sink1_delta": 0.010296598912306894,
+          "rho_v_sink_adamh": 0.5876161132734591,
+          "rho_v_sink_adamw": 0.6638769899910649,
+          "erank_non_bos_delta": 1.555331051380275,
+          "eval_loss_delta": 0.07079696655273438
+        },
+        "sgd_vs_adamw": {
+          "sgd_final_eval_loss": 2.34701144695282,
+          "adamw_final_eval_loss": 2.123448371887207,
+          "sink1_delta_final": 0.026436112772027474,
+          "channel_kurtosis_delta_final": 0.1660180373450828,
+          "bos_norm_ratio_delta_final": -0.25019240169484547,
+          "loss_matched_adamw_step": 120,
+          "loss_matched_adamw_eval_loss": 2.3336349725723267,
+          "sink1_delta_loss_matched": 0.02086994790269258,
+          "channel_kurtosis_delta_loss_matched": 0.37485090319695535
+        }
+      }
+    },
+    "exp3b_beta_qknorm": {
+      "hypotheses": {
+        "H3B_1_beta_rank_vs_entropy": {
+          "supported": true,
+          "evidence": {
+            "beta_eff_std_spearman": {
+              "rho": 0.9999999999999999,
+              "p_value": 1.4042654220543602e-24,
+              "n": 5
+            },
+            "attn_entropy_spearman": {
+              "rho": -0.9999999999999999,
+              "p_value": 1.4042654220543602e-24,
+              "n": 5
+            },
+            "erank_non_bos_spearman": {
+              "rho": 0.0,
+              "p_value": 1.0,
+              "n": 5
+            },
+            "cosine_non_bos_spearman": {
+              "rho": 0.3,
+              "p_value": 0.623837664781073,
+              "n": 5
+            }
+          }
+        },
+        "H3B_2_qknorm_and_post_rmsnorm": {
+          "supported": true,
+          "evidence": {
+            "qknorm_beta_cap_ratio": 0.40339927881554116,
+            "qknorm_beta_std_ratio": 0.5400574256104231,
+            "qknorm_sink1_ratio": 1.147446503937854,
+            "qknorm_eval_loss_delta": 0.01572704315185547,
+            "olmo2_beta_cap_ratio": 0.3783696033213308,
+            "olmo2_sink1_ratio": 1.4157285173539917,
+            "olmo2_bos_norm_ratio_delta": 0.10645843835244351,
+            "olmo2_erank_non_bos_delta": -2.7203821344946775,
+            "olmo2_eval_loss_delta": 0.10293996334075928
+          }
+        },
+        "H3B_3_sink_clustering_decoupling": {
+          "supported": false,
+          "evidence": {
+            "sink1_vs_cosine_non_bos": {
+              "rho": -0.8928571428571429,
+              "p_value": 0.006807187408935393,
+              "n": 7
+            },
+            "sink1_vs_erank_non_bos": {
+              "rho": 0.0,
+              "p_value": 1.0,
+              "n": 7
+            },
+            "sink1_vs_rho_v_sink": {
+              "rho": 0.03571428571428572,
+              "p_value": 0.9394082054712856,
+              "n": 7
+            }
+          }
+        }
+      },
+      "beta_sweep_correlations": {
+        "beta_eff_std": {
+          "rho": 0.9999999999999999,
+          "p_value": 1.4042654220543602e-24,
+          "n": 5
+        },
+        "beta_eff_max_logit": {
+          "rho": 0.9999999999999999,
+          "p_value": 1.4042654220543602e-24,
+          "n": 5
+        },
+        "attn_entropy_mean": {
+          "rho": -0.9999999999999999,
+          "p_value": 1.4042654220543602e-24,
+          "n": 5
+        },
+        "attn_ipr_mean": {
+          "rho": 0.9999999999999999,
+          "p_value": 1.4042654220543602e-24,
+          "n": 5
+        },
+        "erank_non_bos": {
+          "rho": 0.0,
+          "p_value": 1.0,
+          "n": 5
+        },
+        "cosine_non_bos_mean": {
+          "rho": 0.3,
+          "p_value": 0.623837664781073,
+          "n": 5
+        },
+        "sink1_mean": {
+          "rho": -0.7,
+          "p_value": 0.1881204043741873,
+          "n": 5
+        },
+        "eval_loss": {
+          "rho": -0.3,
+          "p_value": 0.623837664781073,
+          "n": 5
+        },
+        "qk_compensation_index": [
+          {
+            "beta_scale": 0.25,
+            "qk_spectral_product_mean": 11.949831506005012,
+            "beta_times_qk_spectral_product": 2.987457876501253,
+            "beta_eff_std": 1.787723867083178
+          },
+          {
+            "beta_scale": 0.5,
+            "qk_spectral_product_mean": 8.70641913197424,
+            "beta_times_qk_spectral_product": 4.35320956598712,
+            "beta_eff_std": 2.561657199877677
+          },
+          {
+            "beta_scale": 1.0,
+            "qk_spectral_product_mean": 5.73395909837625,
+            "beta_times_qk_spectral_product": 5.73395909837625,
+            "beta_eff_std": 3.603053645792691
+          },
+          {
+            "beta_scale": 2.0,
+            "qk_spectral_product_mean": 4.46500050824823,
+            "beta_times_qk_spectral_product": 8.93000101649646,
+            "beta_eff_std": 5.280087731128319
+          },
+          {
+            "beta_scale": 4.0,
+            "qk_spectral_product_mean": 4.745736874800808,
+            "beta_times_qk_spectral_product": 18.98294749920323,
+            "beta_eff_std": 14.038834679157974
+          }
+        ]
+      },
+      "qknorm_and_olmo2_comparisons": {
+        "qknorm_beta_cap_ratio": 0.40339927881554116,
+        "qknorm_beta_std_ratio": 0.5400574256104231,
+        "qknorm_sink1_ratio": 1.147446503937854,
+        "qknorm_eval_loss_delta": 0.01572704315185547,
+        "olmo2_beta_cap_ratio": 0.3783696033213308,
+        "olmo2_sink1_ratio": 1.4157285173539917,
+        "olmo2_bos_norm_ratio_delta": 0.10645843835244351,
+        "olmo2_erank_non_bos_delta": -2.7203821344946775,
+        "olmo2_eval_loss_delta": 0.10293996334075928
+      },
+      "sink_clustering_decoupling": {
+        "sink1_vs_cosine_non_bos": {
+          "rho": -0.8928571428571429,
+          "p_value": 0.006807187408935393,
+          "n": 7
+        },
+        "sink1_vs_erank_non_bos": {
+          "rho": 0.0,
+          "p_value": 1.0,
+          "n": 7
+        },
+        "sink1_vs_rho_v_sink": {
+          "rho": 0.03571428571428572,
+          "p_value": 0.9394082054712856,
+          "n": 7
+        }
+      }
+    },
+    "exp3c_bos_ablation": {
+      "hypotheses": {
+        "H3C_1_positional_vs_bos_sink": {
+          "supported": false,
+          "evidence": {
+            "with_bos_sink1": 0.04707185021382234,
+            "without_bos_sink1": 0.047625488366058503,
+            "delta_sink1": 0.0005536381522361633,
+            "with_bos_pos0_future_mass": 0.03194600656642269,
+            "without_bos_pos0_future_mass": 0.03250843262583721
+          }
+        },
+        "H3C_2_secondary_sink_redistribution": {
+          "supported": false,
+          "evidence": {
+            "delta_secondary_sink_max_non_bos": -0.006403004458980066,
+            "delta_general_sink_top1_non_bos": -0.0023996183064755316,
+            "delta_general_sink_herfindahl": -0.002648833049727267,
+            "without_bos_top3_tokens": [
+              {
+                "token_id": 113,
+                "token_repr": "'q'",
+                "mean_future_mass": 0.10031141356972131,
+                "count": 1
+              },
+              {
+                "token_id": 69,
+                "token_repr": "'E'",
+                "mean_future_mass": 0.08804278268556531,
+                "count": 2
+              },
+              {
+                "token_id": 44,
+                "token_repr": "','",
+                "mean_future_mass": 0.07532724622276564,
+                "count": 27
+              }
+            ]
+          }
+        },
+        "H3C_3_bos_outlier_vs_non_bos_geometry": {
+          "supported": true,
+          "evidence": {
+            "delta_bos_norm_ratio": 0.16255963931022122,
+            "with_bos_erank_gap": -0.23412902658675705,
+            "without_bos_erank_gap": -0.10642499707084951,
+            "delta_erank_non_bos": -0.5338931133222715,
+            "delta_cosine_non_bos_mean": -0.04174841211129893
+          }
+        }
+      },
+      "deltas_without_minus_with_bos": {
+        "eval_loss": 0.0552901029586792,
+        "sink1_mean": 0.0005536381522361633,
+        "sink1_frac_heads": 0.0,
+        "general_sink_herfindahl": -0.002648833049727267,
+        "general_sink_top1_non_bos": -0.0023996183064755316,
+        "general_sink_top3_mass": -0.006892557760605211,
+        "secondary_sink_max_non_bos": -0.006403004458980066,
+        "bos_norm_ratio": 0.16255963931022122,
+        "erank_all": -0.661597142838179,
+        "erank_non_bos": -0.5338931133222715,
+        "cosine_non_bos_mean": -0.04174841211129893,
+        "cosine_to_bos_mean": -0.1207476933161068,
+        "rho_v_sink": 0.3018973146680628,
+        "frac_nop_heads": 0.0,
+        "attn_entropy_mean": 0.06746168486250337,
+        "attn_entropy_non_bos": 0.06990098744859385,
+        "erank_gap_non_bos_minus_all": 0.12770402951590754
+      }
+    }
+  },
+  "cross_suite_phase_correlations": {
+    "sink1_vs_cosine_non_bos": {
+      "rho": -0.3021978021978022,
+      "p_value": 0.3156083662499548,
+      "n": 13
+    },
+    "beta_eff_std_vs_attn_entropy": {
+      "rho": -0.9780219780219779,
+      "p_value": 7.75781403139361e-09,
+      "n": 13
+    },
+    "beta_eff_std_vs_erank_non_bos": {
+      "rho": 0.06043956043956044,
+      "p_value": 0.8445023706449681,
+      "n": 13
+    },
+    "sink1_vs_rho_v_sink": {
+      "rho": 0.054945054945054944,
+      "p_value": 0.8585042942308734,
+      "n": 13
+    }
+  },
+  "artifacts": {
+    "json_files": [
+      "results/controlled_train/exp3a_optimizers.json",
+      "results/controlled_train/exp3b_beta_qknorm.json",
+      "results/controlled_train/exp3c_bos_ablation.json",
+      "results/controlled_train/summary.json"
+    ],
+    "figure_files": [
+      "figures/controlled_train/exp3a_optimizer_comparison.png",
+      "figures/controlled_train/exp3b_beta_and_qknorm_sweep.png",
+      "figures/controlled_train/exp3c_bos_vs_general_sinks.png",
+      "figures/controlled_train/exp3_theory_empirics_phase.png"
+    ]
+  }
+}

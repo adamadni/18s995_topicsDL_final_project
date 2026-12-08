@@ -1,0 +1,46 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# HuggingFace & local caches
+.hf_cache/
+hf_cache/
+.cache/
+huggingface/
+
+# Downloaded datasets, manifests & large result/binary files (keep results/*.json summaries)
+data/
+*.parquet
+*.npz
+*.npy
+*.jsonl
+*.zst
+*.h5
+*.hdf5
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+
+# Agent orchestration metadata (never tracked as project code)
+.agents/
+
+# OS / editor noise
+.DS_Store
+*.swp
+*.swo
+.env
