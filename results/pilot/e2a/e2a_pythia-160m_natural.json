@@ -1,0 +1,754 @@
+{
+  "commit_sha": "50f5173d932e8e61f858120bcb800b97af589f46",
+  "conditions": {
+    "BOS": {
+      "controls": {},
+      "finite_size_gamma_refs": {
+        "bin_geom_mean_i": [
+          140.02370339471946,
+          186.84928731400052,
+          249.63230680108774,
+          333.81571291682536,
+          445.9317594974231
+        ],
+        "defined": true,
+        "fixed_gap_c_half_per_bin": [
+          1.8172052087703852,
+          1.903318231911699,
+          2.002158646790004,
+          2.0949057735334944,
+          2.179464365423297
+        ],
+        "fixed_gap_gamma": 0.8729908059841089,
+        "gaussian_gamma_max": 0.37127513265036394,
+        "gaussian_gamma_mean": 0.22699547225293587,
+        "gaussian_gamma_min": 0.06133444327712694,
+        "gaussian_gamma_per_seed": [
+          0.34626175859370717,
+          0.20715325607753293,
+          0.2670174261564942,
+          0.3246563248260429,
+          0.20261843470292737,
+          0.2532045940184377,
+          0.29071155140262084,
+          0.130456950252312,
+          0.2535955905741325,
+          0.22071689671549605,
+          0.19125312119220672,
+          0.37127513265036394,
+          0.12939119119238854,
+          0.1866905665715029,
+          0.24639572755287759,
+          0.2815968486113787,
+          0.2441069146845957,
+          0.13705742672412186,
+          0.19441528928245122,
+          0.06133444327712694
+        ],
+        "gaussian_gamma_sd": 0.07768178172701644,
+        "gaussian_gamma_se": 0.017370174455490977,
+        "level": 0.5,
+        "n_bins": 5,
+        "n_samples_per_bin": 512,
+        "n_seeds": 20,
+        "reason": "ok"
+      },
+      "first_token_id_sample": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "first_token_ids_unique": [
+        0
+      ],
+      "frac_non_pos_censored": 0.05263157894736842,
+      "h1a_decision": {
+        "falsified_includes_zero": true,
+        "finite_size_fixed_gap_in_ci": false,
+        "finite_size_gaussian_in_ci": false,
+        "supported_excludes_zero": false
+      },
+      "iqr_gamma_non_positional": 0.6967442394111989,
+      "median_gamma_excluding_layer0": {
+        "alpha": 0.05,
+        "ci_high": -0.020087269407303134,
+        "ci_low": -0.22863455265904137,
+        "defined": true,
+        "estimate": -0.1341195991003512,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "median_gamma_no_sink_dominated": {
+        "alpha": 0.05,
+        "ci_high": -0.07264158570081182,
+        "ci_low": -0.2697291550603535,
+        "defined": true,
+        "estimate": -0.17279693881403663,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "median_gamma_non_positional": {
+        "alpha": 0.05,
+        "ci_high": -0.07006660057492273,
+        "ci_low": -0.27524783189135044,
+        "defined": true,
+        "estimate": -0.17279693881403663,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "median_gamma_positional_only": {
+        "alpha": 0.05,
+        "ci_high": -0.14224224882772457,
+        "ci_low": -0.36115193401926016,
+        "defined": true,
+        "estimate": -0.3028442932876319,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "n_docs": 32,
+      "n_heads_per_layer": 12,
+      "n_heads_total": 144,
+      "n_layers": 12,
+      "n_non_pos_uncensored_gamma": 126,
+      "n_non_positional_heads": 133,
+      "n_positional_heads": 11,
+      "predictor_r2_log_space": {
+        "fixed_gap_lni_over_g": 0.9884353508264013,
+        "gaussian_sqrt_2lni_over_sigma": 0.9165587510493712,
+        "n_heads_evaluated": 137
+      },
+      "retained_bin_geom_mean_i": [
+        140.02370339471946,
+        186.84928731400052,
+        249.63230680108774,
+        333.81571291682536,
+        445.9317594974231
+      ],
+      "retained_bin_indices": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "stop_flag_over_half_censored": false
+    },
+    "TEXT": {
+      "controls": {
+        "A1_left_truncation": {
+          "defined": false,
+          "median_gamma": null,
+          "reason": "fewer_than_3_points",
+          "trunc_lengths": [
+            256,
+            512
+          ]
+        },
+        "A3_random_tokens": {
+          "finite_size_gamma_refs": {
+            "bin_geom_mean_i": [
+              249.63230680108774,
+              333.81571291682536,
+              445.9317594974231
+            ],
+            "defined": true,
+            "fixed_gap_c_half_per_bin": [
+              2.002158646790004,
+              2.0949057735334944,
+              2.179464365423297
+            ],
+            "fixed_gap_gamma": 0.8493478245288306,
+            "gaussian_gamma_max": 0.5848599639123668,
+            "gaussian_gamma_mean": 0.23759173460643593,
+            "gaussian_gamma_min": -0.13702500749880922,
+            "gaussian_gamma_per_seed": [
+              0.4463735781405692,
+              0.22737704677306328,
+              0.3919863668498055,
+              0.5848599639123668,
+              0.2691252529308224,
+              0.22836866377664405,
+              0.30163977057665536,
+              0.2563400024079862,
+              0.2415884795405006,
+              0.21799911742066666,
+              0.17473975166591743,
+              0.333765489650603,
+              0.07234951885396693,
+              0.15846441445348958,
+              0.1788160806596398,
+              0.24817675942603612,
+              0.16960973991657938,
+              0.23339562789803506,
+              0.15388407477418037,
+              -0.13702500749880922
+            ],
+            "gaussian_gamma_sd": 0.14443654315959512,
+            "gaussian_gamma_se": 0.032296992893993695,
+            "level": 0.5,
+            "n_bins": 3,
+            "n_samples_per_bin": 512,
+            "n_seeds": 20,
+            "reason": "ok"
+          },
+          "frac_non_pos_censored": 0.016129032258064516,
+          "h1a_decision": {
+            "falsified_includes_zero": true,
+            "finite_size_fixed_gap_in_ci": false,
+            "finite_size_gaussian_in_ci": false,
+            "supported_excludes_zero": false
+          },
+          "iqr_gamma_non_positional": 0.7363650679047284,
+          "median_gamma_excluding_layer0": {
+            "alpha": 0.05,
+            "ci_high": -0.20976113238566743,
+            "ci_low": -0.9001025640492306,
+            "defined": true,
+            "estimate": -0.5657227491297426,
+            "n_docs": 16,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_no_sink_dominated": {
+            "alpha": 0.05,
+            "ci_high": -0.22763366380971256,
+            "ci_low": -0.8128353892022379,
+            "defined": true,
+            "estimate": -0.4908129259307716,
+            "n_docs": 16,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_non_positional": {
+            "alpha": 0.05,
+            "ci_high": -0.21569182673586515,
+            "ci_low": -0.842659315460347,
+            "defined": true,
+            "estimate": -0.49876026685750335,
+            "n_docs": 16,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_positional_only": {
+            "alpha": 0.05,
+            "ci_high": -0.26769215724621476,
+            "ci_low": -0.43065041794286835,
+            "defined": true,
+            "estimate": -0.3469386904681879,
+            "n_docs": 16,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "n_docs": 16,
+          "n_heads_per_layer": 12,
+          "n_heads_total": 144,
+          "n_layers": 12,
+          "n_non_pos_uncensored_gamma": 122,
+          "n_non_positional_heads": 124,
+          "n_positional_heads": 20,
+          "predictor_r2_log_space": {
+            "fixed_gap_lni_over_g": 0.9896565542552995,
+            "gaussian_sqrt_2lni_over_sigma": 0.9315015610240642,
+            "n_heads_evaluated": 142
+          },
+          "retained_bin_geom_mean_i": [
+            249.63230680108774,
+            333.81571291682536,
+            445.9317594974231
+          ],
+          "retained_bin_indices": [
+            9,
+            10,
+            11
+          ],
+          "stop_flag_over_half_censored": false
+        },
+        "A4_no_self": {
+          "finite_size_gamma_refs": {
+            "bin_geom_mean_i": [
+              140.02370339471946,
+              186.84928731400052,
+              249.63230680108774,
+              333.81571291682536,
+              445.9317594974231
+            ],
+            "defined": true,
+            "fixed_gap_c_half_per_bin": [
+              1.8172052087703852,
+              1.903318231911699,
+              2.002158646790004,
+              2.0949057735334944,
+              2.179464365423297
+            ],
+            "fixed_gap_gamma": 0.8729908059841089,
+            "gaussian_gamma_max": 0.37127513265036394,
+            "gaussian_gamma_mean": 0.22699547225293587,
+            "gaussian_gamma_min": 0.06133444327712694,
+            "gaussian_gamma_per_seed": [
+              0.34626175859370717,
+              0.20715325607753293,
+              0.2670174261564942,
+              0.3246563248260429,
+              0.20261843470292737,
+              0.2532045940184377,
+              0.29071155140262084,
+              0.130456950252312,
+              0.2535955905741325,
+              0.22071689671549605,
+              0.19125312119220672,
+              0.37127513265036394,
+              0.12939119119238854,
+              0.1866905665715029,
+              0.24639572755287759,
+              0.2815968486113787,
+              0.2441069146845957,
+              0.13705742672412186,
+              0.19441528928245122,
+              0.06133444327712694
+            ],
+            "gaussian_gamma_sd": 0.07768178172701644,
+            "gaussian_gamma_se": 0.017370174455490977,
+            "level": 0.5,
+            "n_bins": 5,
+            "n_samples_per_bin": 512,
+            "n_seeds": 20,
+            "reason": "ok"
+          },
+          "frac_non_pos_censored": 0.04477611940298507,
+          "h1a_decision": {
+            "falsified_includes_zero": true,
+            "finite_size_fixed_gap_in_ci": false,
+            "finite_size_gaussian_in_ci": false,
+            "supported_excludes_zero": false
+          },
+          "iqr_gamma_non_positional": 0.6526834529474339,
+          "median_gamma_excluding_layer0": {
+            "alpha": 0.05,
+            "ci_high": -0.06378921145171373,
+            "ci_low": -0.27693458982270297,
+            "defined": true,
+            "estimate": -0.1743317199813304,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_no_sink_dominated": {
+            "alpha": 0.05,
+            "ci_high": -0.1057598066522475,
+            "ci_low": -0.30384754362949457,
+            "defined": true,
+            "estimate": -0.20740613481642195,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_non_positional": {
+            "alpha": 0.05,
+            "ci_high": -0.0983770407544734,
+            "ci_low": -0.31747948343486326,
+            "defined": true,
+            "estimate": -0.20740613481642195,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_positional_only": {
+            "alpha": 0.05,
+            "ci_high": -0.035666946448905494,
+            "ci_low": -0.24973178964494208,
+            "defined": true,
+            "estimate": -0.1575794926288621,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "n_docs": 32,
+          "n_heads_per_layer": 12,
+          "n_heads_total": 144,
+          "n_layers": 12,
+          "n_non_pos_uncensored_gamma": 128,
+          "n_non_positional_heads": 134,
+          "n_positional_heads": 10,
+          "predictor_r2_log_space": {
+            "fixed_gap_lni_over_g": 0.9841875337984084,
+            "gaussian_sqrt_2lni_over_sigma": 0.914602004926405,
+            "n_heads_evaluated": 137
+          },
+          "retained_bin_geom_mean_i": [
+            140.02370339471946,
+            186.84928731400052,
+            249.63230680108774,
+            333.81571291682536,
+            445.9317594974231
+          ],
+          "retained_bin_indices": [
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "stop_flag_over_half_censored": false
+        },
+        "A5_total_entropy": {
+          "finite_size_gamma_refs": {
+            "bin_geom_mean_i": [
+              140.02370339471946,
+              186.84928731400052,
+              249.63230680108774,
+              333.81571291682536,
+              445.9317594974231
+            ],
+            "defined": true,
+            "fixed_gap_c_half_per_bin": [
+              1.8172052087703852,
+              1.903318231911699,
+              2.002158646790004,
+              2.0949057735334944,
+              2.179464365423297
+            ],
+            "fixed_gap_gamma": 0.8729908059841089,
+            "gaussian_gamma_max": 0.37127513265036394,
+            "gaussian_gamma_mean": 0.22699547225293587,
+            "gaussian_gamma_min": 0.06133444327712694,
+            "gaussian_gamma_per_seed": [
+              0.34626175859370717,
+              0.20715325607753293,
+              0.2670174261564942,
+              0.3246563248260429,
+              0.20261843470292737,
+              0.2532045940184377,
+              0.29071155140262084,
+              0.130456950252312,
+              0.2535955905741325,
+              0.22071689671549605,
+              0.19125312119220672,
+              0.37127513265036394,
+              0.12939119119238854,
+              0.1866905665715029,
+              0.24639572755287759,
+              0.2815968486113787,
+              0.2441069146845957,
+              0.13705742672412186,
+              0.19441528928245122,
+              0.06133444327712694
+            ],
+            "gaussian_gamma_sd": 0.07768178172701644,
+            "gaussian_gamma_se": 0.017370174455490977,
+            "level": 0.5,
+            "n_bins": 5,
+            "n_samples_per_bin": 512,
+            "n_seeds": 20,
+            "reason": "ok"
+          },
+          "frac_non_pos_censored": 0.04477611940298507,
+          "h1a_decision": {
+            "falsified_includes_zero": true,
+            "finite_size_fixed_gap_in_ci": false,
+            "finite_size_gaussian_in_ci": false,
+            "supported_excludes_zero": false
+          },
+          "iqr_gamma_non_positional": 0.6378499879518313,
+          "median_gamma_excluding_layer0": {
+            "alpha": 0.05,
+            "ci_high": 0.0015064375230269867,
+            "ci_low": -0.2306401271937946,
+            "defined": true,
+            "estimate": -0.15640252962126447,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_no_sink_dominated": {
+            "alpha": 0.05,
+            "ci_high": -0.08930086167170907,
+            "ci_low": -0.27210321765872725,
+            "defined": true,
+            "estimate": -0.20083711800777504,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_non_positional": {
+            "alpha": 0.05,
+            "ci_high": -0.07936424339196116,
+            "ci_low": -0.2756613850589855,
+            "defined": true,
+            "estimate": -0.20083711800777504,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "median_gamma_positional_only": {
+            "alpha": 0.05,
+            "ci_high": -0.15234218025018922,
+            "ci_low": -0.3588344620135382,
+            "defined": true,
+            "estimate": -0.25521015733817937,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "n_docs": 32,
+          "n_heads_per_layer": 12,
+          "n_heads_total": 144,
+          "n_layers": 12,
+          "n_non_pos_uncensored_gamma": 128,
+          "n_non_positional_heads": 134,
+          "n_positional_heads": 10,
+          "predictor_r2_log_space": {
+            "fixed_gap_lni_over_g": 0.9847838235298468,
+            "gaussian_sqrt_2lni_over_sigma": 0.9112458623491363,
+            "n_heads_evaluated": 137
+          },
+          "retained_bin_geom_mean_i": [
+            140.02370339471946,
+            186.84928731400052,
+            249.63230680108774,
+            333.81571291682536,
+            445.9317594974231
+          ],
+          "retained_bin_indices": [
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "stop_flag_over_half_censored": false
+        },
+        "repeated_token_degenerate": {
+          "mean_logit_spread": 0.8269132093600771,
+          "mean_sink_mass": 0.004446450492156704,
+          "n_seqs": 8,
+          "note": "Degenerate-keys edge case; not used for gamma."
+        }
+      },
+      "finite_size_gamma_refs": {
+        "bin_geom_mean_i": [
+          140.02370339471946,
+          186.84928731400052,
+          249.63230680108774,
+          333.81571291682536,
+          445.9317594974231
+        ],
+        "defined": true,
+        "fixed_gap_c_half_per_bin": [
+          1.8172052087703852,
+          1.903318231911699,
+          2.002158646790004,
+          2.0949057735334944,
+          2.179464365423297
+        ],
+        "fixed_gap_gamma": 0.8729908059841089,
+        "gaussian_gamma_max": 0.37127513265036394,
+        "gaussian_gamma_mean": 0.22699547225293587,
+        "gaussian_gamma_min": 0.06133444327712694,
+        "gaussian_gamma_per_seed": [
+          0.34626175859370717,
+          0.20715325607753293,
+          0.2670174261564942,
+          0.3246563248260429,
+          0.20261843470292737,
+          0.2532045940184377,
+          0.29071155140262084,
+          0.130456950252312,
+          0.2535955905741325,
+          0.22071689671549605,
+          0.19125312119220672,
+          0.37127513265036394,
+          0.12939119119238854,
+          0.1866905665715029,
+          0.24639572755287759,
+          0.2815968486113787,
+          0.2441069146845957,
+          0.13705742672412186,
+          0.19441528928245122,
+          0.06133444327712694
+        ],
+        "gaussian_gamma_sd": 0.07768178172701644,
+        "gaussian_gamma_se": 0.017370174455490977,
+        "level": 0.5,
+        "n_bins": 5,
+        "n_samples_per_bin": 512,
+        "n_seeds": 20,
+        "reason": "ok"
+      },
+      "first_token_id_sample": [
+        1532,
+        9819,
+        187,
+        3233,
+        15633
+      ],
+      "first_token_ids_unique": [
+        3,
+        35,
+        70,
+        71,
+        187,
+        270,
+        510,
+        1042,
+        1532,
+        1839
+      ],
+      "frac_non_pos_censored": 0.04477611940298507,
+      "h1a_decision": {
+        "falsified_includes_zero": true,
+        "finite_size_fixed_gap_in_ci": false,
+        "finite_size_gaussian_in_ci": false,
+        "supported_excludes_zero": false
+      },
+      "iqr_gamma_non_positional": 0.6772487228482562,
+      "median_gamma_excluding_layer0": {
+        "alpha": 0.05,
+        "ci_high": -0.08891389798085608,
+        "ci_low": -0.2975404334922159,
+        "defined": true,
+        "estimate": -0.20501846185791997,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "median_gamma_no_sink_dominated": {
+        "alpha": 0.05,
+        "ci_high": -0.13427780325479663,
+        "ci_low": -0.33014092922271926,
+        "defined": true,
+        "estimate": -0.22067207793088833,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "median_gamma_non_positional": {
+        "alpha": 0.05,
+        "ci_high": -0.12300173920228961,
+        "ci_low": -0.3428524779299182,
+        "defined": true,
+        "estimate": -0.22067207793088833,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "median_gamma_positional_only": {
+        "alpha": 0.05,
+        "ci_high": -0.11936809513256846,
+        "ci_low": -0.3331332699794752,
+        "defined": true,
+        "estimate": -0.2444279685699317,
+        "n_docs": 32,
+        "n_resamples": 1000,
+        "n_valid_resamples": 1000,
+        "resampling_unit": "document"
+      },
+      "n_docs": 32,
+      "n_heads_per_layer": 12,
+      "n_heads_total": 144,
+      "n_layers": 12,
+      "n_non_pos_uncensored_gamma": 128,
+      "n_non_positional_heads": 134,
+      "n_positional_heads": 10,
+      "predictor_r2_log_space": {
+        "fixed_gap_lni_over_g": 0.9875962786134567,
+        "gaussian_sqrt_2lni_over_sigma": 0.9175623827373532,
+        "n_heads_evaluated": 137
+      },
+      "retained_bin_geom_mean_i": [
+        140.02370339471946,
+        186.84928731400052,
+        249.63230680108774,
+        333.81571291682536,
+        445.9317594974231
+      ],
+      "retained_bin_indices": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "stop_flag_over_half_censored": false
+    }
+  },
+  "decision_rules_config": {
+    "d1": {
+      "falsifier_max_violator_frac": 0.25,
+      "non_sink_relative_share_limit": 0.5,
+      "s_thresh": 0.3,
+      "sensitivity_s_thresh": [
+        0.2,
+        0.4
+      ],
+      "sensitivity_v_thresh": [
+        0.6,
+        0.8
+      ],
+      "sign_test_alpha": 0.05,
+      "v_thresh": 0.7
+    },
+    "d4": {
+      "excess_falsified_ci_high_max": -0.15,
+      "excess_supported_ci_low_min": 0.0,
+      "secondary_sink_topk": 5
+    },
+    "h2": {
+      "final_factor_of_c1": 2.0,
+      "median_censor_limit": 0.5
+    },
+    "h3": {
+      "b1_minus_b2_ci_low_min": 0.0,
+      "slope_ci_low_min": 0.0,
+      "weak_sink_threshold": 0.1
+    },
+    "head_display": {
+      "nop_value_ratio_threshold": 0.5,
+      "positional_offset_share_threshold": 0.5,
+      "sink_dominated_threshold": 0.9,
+      "sink_mass_threshold": 0.3
+    },
+    "status": "v6_core_scope"
+  },
+  "domain": "natural",
+  "eval_length": 512,
+  "experiment": "E2a",
+  "exploratory": false,
+  "git_commit": "e1bbd62c747e397223c26817c7a2c32c33c6f5e3",
+  "main_first_token": "TEXT",
+  "max_rows_per_bin": 64,
+  "model_id": "EleutherAI/pythia-160m",
+  "n_docs": 32,
+  "phase0_gates_checked": true,
+  "revision": "main",
+  "tables": {
+    "csv": "results/pilot/e2a/e2a_pythia-160m_natural_heads.csv",
+    "parquet": "results/pilot/e2a/e2a_pythia-160m_natural_heads.parquet"
+  },
+  "tier": "pilot",
+  "timestamp": "2026-12-08T12:35:43Z"
+}
