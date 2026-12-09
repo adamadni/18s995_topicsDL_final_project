@@ -1,0 +1,45 @@
+{
+  "experiment": "E4",
+  "git_commit": "4a279d8f51e87db5ca8a8e413f793ee95281efbf",
+  "models": [
+    {
+      "d4": {
+        "excess_concentration_at_c1": {
+          "alpha": 0.05,
+          "ci_high": 1.0804361097415842,
+          "ci_low": 0.7706340761792307,
+          "defined": true,
+          "estimate": 0.9199430361321479,
+          "n_docs": 32,
+          "n_resamples": 1000,
+          "n_valid_resamples": 1000,
+          "resampling_unit": "document"
+        },
+        "falsified": false,
+        "inconclusive": false,
+        "supported": true
+      },
+      "h3": {
+        "b1_minus_b2_above_zero_all_c": true,
+        "b1_per_unit_mass_slope_vs_ln_c": {
+          "ci_high": -1.2628440278889637,
+          "ci_low": -5.276213757843792,
+          "defined": true,
+          "intercept": 3.026264651547522,
+          "n_docs": 32,
+          "n_points": 4,
+          "n_resamples": 1000,
+          "resampling_unit": "document",
+          "slope": -3.332964430275015
+        },
+        "falsified": true,
+        "slope_positive_excludes_zero": false,
+        "supported": false
+      },
+      "model_id": "marin-community/delphi-2e19-157Mparams-25.8Btokens"
+    }
+  ],
+  "n_docs": 32,
+  "tier": "pilot",
+  "timestamp": "2026-12-09T04:50:48Z"
+}

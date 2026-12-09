@@ -1,0 +1,1706 @@
+{
+  "c_grid": [
+    0.5,
+    1.0,
+    2.0,
+    4.0
+  ],
+  "commit_sha": "28ba06876e40bb058567492e5b0a198511c9ebb6",
+  "conditions": {
+    "BOS": {
+      "B1_by_c": {
+        "0.5": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 3.125825479135655,
+            "ci_low": 1.8651407056394445,
+            "defined": true,
+            "estimate": 2.433723969178059,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 0.5,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.5979309399905268,
+            "ci_low": 0.3263507537544428,
+            "defined": true,
+            "estimate": 0.44955914651843176,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.0038275633827907878,
+            "ci_low": 0.00357466016864924,
+            "defined": true,
+            "estimate": 0.003690240786562715,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.005780068921618922,
+            "ci_low": 0.004910175927464375,
+            "defined": true,
+            "estimate": 0.005297338483001641,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.06077047511935234,
+            "ci_low": -0.04086623266339302,
+            "defined": true,
+            "estimate": 0.012103080749511719,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 12.281704244954462,
+            "ci_low": 3.0973450382071532,
+            "defined": true,
+            "estimate": 7.848802942885393,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.985228308559395,
+            "ci_low": 0.19933739790113272,
+            "defined": true,
+            "estimate": 0.5935744147088131,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.0807313925612999,
+            "ci_low": 0.07167789798800184,
+            "defined": true,
+            "estimate": 0.07592988820144658,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": 0.0009283862508541374,
+            "ci_low": -0.0008726726289736326,
+            "defined": true,
+            "estimate": 2.0785219172227945e-05,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "1.0": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 2.2826886334242777,
+            "ci_low": 1.9680561870905504,
+            "defined": true,
+            "estimate": 2.1231535591167163,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 1.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 1.0804361097415842,
+            "ci_low": 0.7706340761792307,
+            "defined": true,
+            "estimate": 0.9199430361321479,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.016117694307706872,
+            "ci_low": 0.014306419422945148,
+            "defined": true,
+            "estimate": 0.015191750835779517,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.030742664540191835,
+            "ci_low": 0.026544768031975304,
+            "defined": true,
+            "estimate": 0.028595367577047864,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.024503268860280515,
+            "ci_low": 0.0036487014964222907,
+            "defined": true,
+            "estimate": 0.012298628687858582,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.062114264882507195,
+            "ci_low": -1.1061989777696428,
+            "defined": true,
+            "estimate": -0.5156898512923064,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.01108392221927142,
+            "ci_low": -0.21473507929845592,
+            "defined": true,
+            "estimate": -0.1013121141632074,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.20538231887946098,
+            "ci_low": 0.19179624899460213,
+            "defined": true,
+            "estimate": 0.19863157370534423,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.0035371813170411407,
+            "ci_low": -0.004969535018915298,
+            "defined": true,
+            "estimate": -0.004313723349975889,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "2.0": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 2.922875312490946,
+            "ci_low": 2.547195764822069,
+            "defined": true,
+            "estimate": 2.7316332914792487,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 2.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 1.891833481010546,
+            "ci_low": 1.2159557553241336,
+            "defined": true,
+            "estimate": 1.5505423967936869,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.041904030989127275,
+            "ci_low": 0.03150146272100684,
+            "defined": true,
+            "estimate": 0.0366401031703175,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.08822517897363513,
+            "ci_low": 0.07536547114722905,
+            "defined": true,
+            "estimate": 0.0817499060641699,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.019319848529994486,
+            "ci_low": -0.056609580852091314,
+            "defined": true,
+            "estimate": -0.01645071804523468,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.6692848784796749,
+            "ci_low": -0.15763655731642212,
+            "defined": true,
+            "estimate": 0.2630285787169854,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.2156032070345558,
+            "ci_low": -0.041522480250327135,
+            "defined": true,
+            "estimate": 0.08726150770865848,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.33488653676452146,
+            "ci_low": 0.3159043544005205,
+            "defined": true,
+            "estimate": 0.3255933142338939,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.021681528214344957,
+            "ci_low": -0.056885414354805874,
+            "defined": true,
+            "estimate": -0.03797936512086488,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "4.0": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 2.647180653098713,
+            "ci_low": 2.021031811698843,
+            "defined": true,
+            "estimate": 2.3468620535869347,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 4.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 1.1116407933984114,
+            "ci_low": 0.26660841381709005,
+            "defined": true,
+            "estimate": 0.6164233032597078,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.08949417116734346,
+            "ci_low": 0.07111300496031639,
+            "defined": true,
+            "estimate": 0.08082407590016338,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.12436910235837446,
+            "ci_low": 0.09869559563217116,
+            "defined": true,
+            "estimate": 0.11012214522016102,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": -0.022218682244420068,
+            "ci_low": -0.21567233968526126,
+            "defined": true,
+            "estimate": -0.09853170067071915,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.5234450036211004,
+            "ci_low": -0.7699787629569603,
+            "defined": true,
+            "estimate": -0.11155285962340658,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.19953653622494646,
+            "ci_low": -0.2907708813715295,
+            "defined": true,
+            "estimate": -0.037017793714588354,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.38923615191193023,
+            "ci_low": 0.3504749050508089,
+            "defined": true,
+            "estimate": 0.37038701209126723,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.10017025558122788,
+            "ci_low": -0.16280104562159842,
+            "defined": true,
+            "estimate": -0.13232372174701887,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        }
+      },
+      "B2_by_c": {
+        "0.5": {
+          "ablation": "B2",
+          "c": 0.5,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.683796721233403,
+            "ci_low": 0.3277606031303341,
+            "defined": true,
+            "estimate": 0.49124377892522864,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.0038275633827907878,
+            "ci_low": 0.00357466016864924,
+            "defined": true,
+            "estimate": 0.003690240786562715,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.006129674863140309,
+            "ci_low": 0.004897018142282021,
+            "defined": true,
+            "estimate": 0.005458882784508783,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.026904487982392294,
+            "ci_low": -0.11147048249840737,
+            "defined": true,
+            "estimate": -0.040132731199264526,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -14.27581213422594,
+            "ci_low": -32.5029798307186,
+            "defined": true,
+            "estimate": -22.865670289281333,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -1.1458976522059239,
+            "ci_low": -2.608501736088959,
+            "defined": true,
+            "estimate": -1.8401495544692463,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.0807313925612999,
+            "ci_low": 0.07167789798800184,
+            "defined": true,
+            "estimate": 0.07592988820144658,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -6.873835165359218e-05,
+            "ci_low": -0.0023878467952826374,
+            "defined": true,
+            "estimate": -0.0011931228873792903,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "1.0": {
+          "ablation": "B2",
+          "c": 1.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.9495288772716686,
+            "ci_low": 0.6593880952692125,
+            "defined": true,
+            "estimate": 0.8041295604744456,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.016117694307706872,
+            "ci_low": 0.014306419422945148,
+            "defined": true,
+            "estimate": 0.015191750835779517,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.029121502305199266,
+            "ci_low": 0.024877606214699432,
+            "defined": true,
+            "estimate": 0.02695279908528817,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.0769626135006547,
+            "ci_low": 0.05115676447749138,
+            "defined": true,
+            "estimate": 0.06378534436225891,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -10.550460969856776,
+            "ci_low": -12.000581869530823,
+            "defined": true,
+            "estimate": -11.230829649507207,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -2.071178225678681,
+            "ci_low": -2.3872541394961004,
+            "defined": true,
+            "estimate": -2.2244656732799237,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.20538231887946098,
+            "ci_low": 0.19179624899460213,
+            "defined": true,
+            "estimate": 0.19863157370534423,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.005235955722668547,
+            "ci_low": -0.006403922502689011,
+            "defined": true,
+            "estimate": -0.005817950250584581,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "2.0": {
+          "ablation": "B2",
+          "c": 2.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 1.4613129744564395,
+            "ci_low": 0.8758215725285668,
+            "defined": true,
+            "estimate": 1.159303600915233,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.041904030989127275,
+            "ci_low": 0.03150146272100684,
+            "defined": true,
+            "estimate": 0.0366401031703175,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.0754409789456544,
+            "ci_low": 0.06354908241052128,
+            "defined": true,
+            "estimate": 0.06948820384798529,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.29257392082363365,
+            "ci_low": 0.20415930710732938,
+            "defined": true,
+            "estimate": 0.24578819423913956,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -7.630845127851214,
+            "ci_low": -8.829983449437616,
+            "defined": true,
+            "estimate": -8.207186857202135,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -2.4887324012115974,
+            "ci_low": -2.8038731655148434,
+            "defined": true,
+            "estimate": -2.6443717837705902,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.33488653676452146,
+            "ci_low": 0.3159043544005205,
+            "defined": true,
+            "estimate": 0.3255933142338939,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.025911119014854125,
+            "ci_low": -0.061457649723908575,
+            "defined": true,
+            "estimate": -0.04206914939997671,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "4.0": {
+          "ablation": "B2",
+          "c": 4.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.5098828185975843,
+            "ci_low": 0.08006077205584605,
+            "defined": true,
+            "estimate": 0.2712840330361561,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.08949417116734346,
+            "ci_low": 0.07111300496031639,
+            "defined": true,
+            "estimate": 0.08082407590016338,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.09850012965438168,
+            "ci_low": 0.08402223126014922,
+            "defined": true,
+            "estimate": 0.09086723136267374,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.3428763888776302,
+            "ci_low": 0.21135820019990206,
+            "defined": true,
+            "estimate": 0.2718152329325676,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -5.7323385917763625,
+            "ci_low": -7.536006306518618,
+            "defined": true,
+            "estimate": -6.651675873043433,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -2.0854562963058196,
+            "ci_low": -2.661956159258003,
+            "defined": true,
+            "estimate": -2.383879847301523,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.38923615191193023,
+            "ci_low": 0.3504749050508089,
+            "defined": true,
+            "estimate": 0.37038701209126723,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.11965078369147113,
+            "ci_low": -0.18265250157328466,
+            "defined": true,
+            "estimate": -0.1536059787761295,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        }
+      },
+      "B3_B5": {},
+      "d4_decision": {
+        "excess_concentration_at_c1": {
+          "alpha": 0.05,
+          "ci_high": 1.0804361097415842,
+          "ci_low": 0.7706340761792307,
+          "defined": true,
+          "estimate": 0.9199430361321479,
+          "n_docs": 32,
+          "n_resamples": 1000,
+          "n_valid_resamples": 1000,
+          "resampling_unit": "document"
+        },
+        "falsified": false,
+        "inconclusive": false,
+        "supported": true
+      },
+      "h3_decision": {
+        "b1_minus_b2_above_zero_all_c": true,
+        "b1_per_unit_mass_slope_vs_ln_c": {
+          "ci_high": -1.2628440278889637,
+          "ci_low": -5.276213757843792,
+          "defined": true,
+          "intercept": 3.026264651547522,
+          "n_docs": 32,
+          "n_points": 4,
+          "n_resamples": 1000,
+          "resampling_unit": "document",
+          "slope": -3.332964430275015
+        },
+        "falsified": true,
+        "slope_positive_excludes_zero": false,
+        "supported": false
+      },
+      "weak_sink_at_c1": false
+    },
+    "TEXT": {
+      "B1_by_c": {
+        "0.5": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 0.8463011149111982,
+            "ci_low": 0.37403620367170193,
+            "defined": true,
+            "estimate": 0.6143464245209043,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 0.5,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.16230284312745596,
+            "ci_low": 0.06713445315474774,
+            "defined": true,
+            "estimate": 0.11281498544085385,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.0054447387209862926,
+            "ci_low": 0.0043982825111098965,
+            "defined": true,
+            "estimate": 0.004877462602562112,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.005780068921618922,
+            "ci_low": 0.004910175927464375,
+            "defined": true,
+            "estimate": 0.005297338483001641,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.065511991456151,
+            "ci_low": 0.009647607430815698,
+            "defined": true,
+            "estimate": 0.03800918161869049,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 1.2773112210144177,
+            "ci_low": -22.982298368007676,
+            "defined": true,
+            "estimate": -9.514007240843753,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.0626864278534576,
+            "ci_low": -0.5225989804797135,
+            "defined": true,
+            "estimate": -0.2133531659032451,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.03530281494236663,
+            "ci_low": 0.02805595971453823,
+            "defined": true,
+            "estimate": 0.031477816146295697,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": 0.002076612591159036,
+            "ci_low": -0.005024502096454849,
+            "defined": true,
+            "estimate": -0.0017236365011589975,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "1.0": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 0.693665082782364,
+            "ci_low": 0.3792850286415868,
+            "defined": true,
+            "estimate": 0.5330601151292473,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 1.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.2873352657408983,
+            "ci_low": 0.005413438259274899,
+            "defined": true,
+            "estimate": 0.14183171991490193,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.030325378545357093,
+            "ci_low": 0.02448730956812273,
+            "defined": true,
+            "estimate": 0.027310320666587444,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.030742664540191835,
+            "ci_low": 0.026544768031975304,
+            "defined": true,
+            "estimate": 0.028595367577047864,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.002179131750017404,
+            "ci_low": -0.0018291297368705274,
+            "defined": true,
+            "estimate": 0.00016520917415618896,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 1.7462397465146675,
+            "ci_low": -0.30433209640115966,
+            "defined": true,
+            "estimate": 0.6479940467441525,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.042052471338359744,
+            "ci_low": -0.03262236477512266,
+            "defined": true,
+            "estimate": 0.0036974514254408675,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.07662281731437041,
+            "ci_low": 0.03790563893984099,
+            "defined": true,
+            "estimate": 0.05636421742687136,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.00898376832678532,
+            "ci_low": -0.014283209231501112,
+            "defined": true,
+            "estimate": -0.0116260583583499,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "2.0": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 0.4799107120910034,
+            "ci_low": 0.17701638048590476,
+            "defined": true,
+            "estimate": 0.30954225308101435,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 2.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.6732260135319901,
+            "ci_low": 0.08134524669363263,
+            "defined": true,
+            "estimate": 0.3575109020363695,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.08407134664043293,
+            "ci_low": 0.0641008732096752,
+            "defined": true,
+            "estimate": 0.0739432815971712,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.08822517897363513,
+            "ci_low": 0.07536547114722905,
+            "defined": true,
+            "estimate": 0.0817499060641699,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.0015620339661836624,
+            "ci_low": -0.005273204110562801,
+            "defined": true,
+            "estimate": -0.001670554280281067,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 3.5809748425604897,
+            "ci_low": 0.3376729769472697,
+            "defined": true,
+            "estimate": 1.8102583066269298,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.03497900569804882,
+            "ci_low": -0.05871220253662004,
+            "defined": true,
+            "estimate": -0.014222776118935965,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.10563285807957662,
+            "ci_low": 0.03511873010467468,
+            "defined": true,
+            "estimate": 0.06880096413326997,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.010395956940347194,
+            "ci_low": -0.01418144783514193,
+            "defined": true,
+            "estimate": -0.01207460473719741,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "4.0": {
+          "ablation": "B1",
+          "b1_minus_b2_rank_loss": {
+            "alpha": 0.05,
+            "ci_high": 0.23206457371984976,
+            "ci_low": -0.06900426338997093,
+            "defined": true,
+            "estimate": 0.09029745510951859,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "c": 4.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.17648845073291766,
+            "ci_low": 0.01319454848823344,
+            "defined": true,
+            "estimate": 0.08180633453876399,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.12136841209562345,
+            "ci_low": 0.0918269336723118,
+            "defined": true,
+            "estimate": 0.10535097318560398,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.12436910235837446,
+            "ci_low": 0.09869559563217116,
+            "defined": true,
+            "estimate": 0.11012214522016102,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.010651791095733642,
+            "ci_low": -0.026386430859565733,
+            "defined": true,
+            "estimate": -0.005134671926498413,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": 22.266749508346805,
+            "ci_low": -2.5067922281894575,
+            "defined": true,
+            "estimate": 8.520170361817492,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": 0.124430974564513,
+            "ci_low": -0.14203916177171602,
+            "defined": true,
+            "estimate": -0.002297613917345398,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.10364476518671548,
+            "ci_low": 0.02924699014416732,
+            "defined": true,
+            "estimate": 0.06525818924031869,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.008264901767181677,
+            "ci_low": -0.032060581257371094,
+            "defined": true,
+            "estimate": -0.01924561789170308,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        }
+      },
+      "B2_by_c": {
+        "0.5": {
+          "ablation": "B2",
+          "c": 0.5,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.1496007004072092,
+            "ci_low": 0.054924630286041276,
+            "defined": true,
+            "estimate": 0.09962525186778799,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.0054447387209862926,
+            "ci_low": 0.0043982825111098965,
+            "defined": true,
+            "estimate": 0.004877462602562112,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.005728134893916054,
+            "ci_low": 0.004830752200861529,
+            "defined": true,
+            "estimate": 0.005247603112337005,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.07356517054140567,
+            "ci_low": -0.006733619794249535,
+            "defined": true,
+            "estimate": 0.03332127630710602,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -16.61572733489026,
+            "ci_low": -40.026112701671316,
+            "defined": true,
+            "estimate": -27.838379756904974,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -0.5153161076355338,
+            "ci_low": -1.1676775602431708,
+            "defined": true,
+            "estimate": -0.8276995904241493,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.03530281494236663,
+            "ci_low": 0.02805595971453823,
+            "defined": true,
+            "estimate": 0.031477816146295697,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.0008575953928189939,
+            "ci_low": -0.0064464773056906385,
+            "defined": true,
+            "estimate": -0.0034350064085882028,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "1.0": {
+          "ablation": "B2",
+          "c": 1.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.23119876821013993,
+            "ci_low": -0.01645954634960454,
+            "defined": true,
+            "estimate": 0.10225994073855635,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.030325378545357093,
+            "ci_low": 0.02448730956812273,
+            "defined": true,
+            "estimate": 0.027310320666587444,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.030199510628982757,
+            "ci_low": 0.025836955811312113,
+            "defined": true,
+            "estimate": 0.028004826035862646,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.016447935719043016,
+            "ci_low": 0.0022327246144413946,
+            "defined": true,
+            "estimate": 0.009011473506689072,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -8.67924047750158,
+            "ci_low": -12.517286176739214,
+            "defined": true,
+            "estimate": -10.319481902167503,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -0.3623035531068354,
+            "ci_low": -0.7028840807633275,
+            "defined": true,
+            "estimate": -0.5293626637038065,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.07662281731437041,
+            "ci_low": 0.03790563893984099,
+            "defined": true,
+            "estimate": 0.05636421742687136,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.01168033040938773,
+            "ci_low": -0.02113449843060642,
+            "defined": true,
+            "estimate": -0.01577446868652992,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "2.0": {
+          "ablation": "B2",
+          "c": 2.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.24678206419573737,
+            "ci_low": 0.023233128764033408,
+            "defined": true,
+            "estimate": 0.12603949190925012,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.08407134664043293,
+            "ci_low": 0.0641008732096752,
+            "defined": true,
+            "estimate": 0.0739432815971712,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.08460964744954294,
+            "ci_low": 0.0687734787957075,
+            "defined": true,
+            "estimate": 0.076696830150373,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.06461236365139483,
+            "ci_low": 0.012159108184278011,
+            "defined": true,
+            "estimate": 0.03571482375264168,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -6.234520758339214,
+            "ci_low": -10.148104200984507,
+            "defined": true,
+            "estimate": -8.099248082470208,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -0.173547371713014,
+            "ci_low": -0.519642547946929,
+            "defined": true,
+            "estimate": -0.3237650291999503,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.10563285807957662,
+            "ci_low": 0.03511873010467468,
+            "defined": true,
+            "estimate": 0.06880096413326997,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.011374631240307858,
+            "ci_low": -0.027694773670698062,
+            "defined": true,
+            "estimate": -0.018478822761401444,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        },
+        "4.0": {
+          "ablation": "B2",
+          "c": 4.0,
+          "concentration_excess_rel": {
+            "alpha": 0.05,
+            "ci_high": 0.06188762574911426,
+            "ci_low": -0.005567435912170284,
+            "defined": true,
+            "estimate": 0.027480220095094134,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_mechanical_null": {
+            "alpha": 0.05,
+            "ci_high": 0.12136841209562345,
+            "ci_low": 0.0918269336723118,
+            "defined": true,
+            "estimate": 0.10535097318560398,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "concentration_observed": {
+            "alpha": 0.05,
+            "ci_high": 0.12397828031683009,
+            "ci_low": 0.09425727466218028,
+            "defined": true,
+            "estimate": 0.10809135744572321,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "loss_delta": {
+            "alpha": 0.05,
+            "ci_high": 0.07782593462616204,
+            "ci_low": 0.022304775752127172,
+            "defined": true,
+            "estimate": 0.047859758138656616,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_per_unit_mass": {
+            "alpha": 0.05,
+            "ci_high": -5.288829932896043,
+            "ci_low": -19.74283093062735,
+            "defined": true,
+            "estimate": -11.772475369779578,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "rank_loss_raw": {
+            "alpha": 0.05,
+            "ci_high": -0.002062807574574478,
+            "ci_low": -0.1906478911220796,
+            "defined": true,
+            "estimate": -0.09259506902686399,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "removed_sink_mass": {
+            "alpha": 0.05,
+            "ci_high": 0.10364476518671548,
+            "ci_low": 0.02924699014416732,
+            "defined": true,
+            "estimate": 0.06525818924031869,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          },
+          "secondary_sink_excess": {
+            "alpha": 0.05,
+            "ci_high": -0.010144489598284711,
+            "ci_low": -0.04584828430616805,
+            "defined": true,
+            "estimate": -0.026640782777533963,
+            "n_docs": 32,
+            "n_resamples": 1000,
+            "n_valid_resamples": 1000,
+            "resampling_unit": "document"
+          }
+        }
+      },
+      "B3_B5": {},
+      "d4_decision": {
+        "excess_concentration_at_c1": {
+          "alpha": 0.05,
+          "ci_high": 0.2873352657408983,
+          "ci_low": 0.005413438259274899,
+          "defined": true,
+          "estimate": 0.14183171991490193,
+          "n_docs": 32,
+          "n_resamples": 1000,
+          "n_valid_resamples": 1000,
+          "resampling_unit": "document"
+        },
+        "falsified": false,
+        "inconclusive": false,
+        "supported": true
+      },
+      "h3_decision": {
+        "b1_minus_b2_above_zero_all_c": false,
+        "b1_per_unit_mass_slope_vs_ln_c": {
+          "ci_high": 14.769048755077664,
+          "ci_low": 2.385396606288229,
+          "defined": true,
+          "intercept": -2.397135984807122,
+          "n_docs": 32,
+          "n_points": 4,
+          "n_resamples": 1000,
+          "resampling_unit": "document",
+          "slope": 7.973024866554596
+        },
+        "falsified": true,
+        "slope_positive_excludes_zero": true,
+        "supported": false
+      },
+      "weak_sink_at_c1": true
+    }
+  },
+  "decision_rules_config": {
+    "d1": {
+      "falsifier_max_violator_frac": 0.25,
+      "non_sink_relative_share_limit": 0.5,
+      "s_thresh": 0.3,
+      "sensitivity_s_thresh": [
+        0.2,
+        0.4
+      ],
+      "sensitivity_v_thresh": [
+        0.6,
+        0.8
+      ],
+      "sign_test_alpha": 0.05,
+      "v_thresh": 0.7
+    },
+    "d4": {
+      "excess_falsified_ci_high_max": -0.15,
+      "excess_supported_ci_low_min": 0.0,
+      "secondary_sink_topk": 5
+    },
+    "h2": {
+      "final_factor_of_c1": 2.0,
+      "median_censor_limit": 0.5
+    },
+    "h3": {
+      "b1_minus_b2_ci_low_min": 0.0,
+      "slope_ci_low_min": 0.0,
+      "weak_sink_threshold": 0.1
+    },
+    "head_display": {
+      "nop_value_ratio_threshold": 0.5,
+      "positional_offset_share_threshold": 0.5,
+      "sink_dominated_threshold": 0.9,
+      "sink_mass_threshold": 0.3
+    },
+    "status": "v6_core_scope"
+  },
+  "eval_length": 512,
+  "experiment": "E4",
+  "git_commit": "4a279d8f51e87db5ca8a8e413f793ee95281efbf",
+  "main_first_token": "BOS",
+  "model_id": "marin-community/delphi-2e19-157Mparams-25.8Btokens",
+  "n_docs": 32,
+  "n_held_out": 32,
+  "phase0_gates_checked": true,
+  "revision": "main",
+  "tables": {
+    "csv": "results/pilot_addons/e4/e4_marin-delphi-157m_table.csv",
+    "parquet": "results/pilot_addons/e4/e4_marin-delphi-157m_table.parquet"
+  },
+  "tier": "pilot",
+  "timestamp": "2026-12-09T04:50:48Z"
+}
